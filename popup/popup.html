@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>Chợ Phim AdBlock</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="../icons/icon-48.png" width="28" height="28" alt="">
+        <div>
+          <h1 class="brand-title">Chợ Phim AdBlock</h1>
+          <p class="brand-subtitle" id="status-subtitle">Đang bảo vệ mượt mà</p>
+        </div>
+      </div>
+      <label class="master-switch" aria-label="Bật hoặc tắt Chợ Phim AdBlock">
+        <input id="toggle-enabled" type="checkbox" role="switch" checked>
+      </label>
+    </header>
+
+    <section class="card domain-card" aria-labelledby="domain-heading">
+      <div class="domain-row">
+        <div>
+          <h2 id="domain-heading" class="section-label">Tên miền đồng bộ</h2>
+          <p class="domain-value" id="primary-domain">chophim.fit</p>
+        </div>
+        <button
+          id="btn-sync-domain"
+          class="icon-btn"
+          type="button"
+          title="Đồng bộ tên miền mới từ u.gy/chophim"
+          aria-label="Đồng bộ tên miền từ u.gy/chophim"
+        >
+          ↻
+        </button>
+      </div>
+      <p class="domain-meta" id="sync-meta">Đã bật cho chophim.fit, chophim.app, chophim.fun</p>
+      <div class="domain-actions">
+        <button id="btn-open-chophim" class="btn-primary" type="button">
+          Mở Chợ Phim (u.gy/chophim)
+        </button>
+        <button id="btn-add-current-domain" class="btn-secondary" type="button" hidden>
+          Kích hoạt cho trang hiện tại
+        </button>
+      </div>
+    </section>
+
+    <section class="card layers-card" aria-labelledby="layers-heading">
+      <h2 id="layers-heading" class="section-label">Lớp chặn quảng cáo</h2>
+      <ul class="layer-list">
+        <li class="layer-item">
+          <label class="layer-label" for="toggle-midroll">
+            <span class="layer-title">Quảng cáo xanh giữa phim (.m3u8)</span>
+            <span class="layer-desc">Cắt luồng trực tiếp + tua dự phòng</span>
+          </label>
+          <input id="toggle-midroll" type="checkbox" role="switch" checked>
+        </li>
+        <li class="layer-item">
+          <label class="layer-label" for="toggle-tvc">
+            <span class="layer-title">Video TVC đầu phim</span>
+            <span class="layer-desc">Bỏ qua tức thì không chờ 3 giây</span>
+          </label>
+          <input id="toggle-tvc" type="checkbox" role="switch" checked>
+        </li>
+        <li class="layer-item">
+          <label class="layer-label" for="toggle-popups">
+            <span class="layer-title">Popup &amp; Nhảy tab ngầm</span>
+            <span class="layer-desc">Chặn popunder và 3 lớp popup</span>
+          </label>
+          <input id="toggle-popups" type="checkbox" role="switch" checked>
+        </li>
+        <li class="layer-item">
+          <label class="layer-label" for="toggle-banners">
+            <span class="layer-title">Banner &amp; Script quảng cáo</span>
+            <span class="layer-desc">Ẩn toàn bộ banner và script bên thứ 3</span>
+          </label>
+          <input id="toggle-banners" type="checkbox" role="switch" checked>
+        </li>
+      </ul>
+    </section>
+
+    <section class="card stats-card" aria-labelledby="stats-heading">
+      <div class="stats-header">
+        <h2 id="stats-heading" class="section-label">Thống kê đã chặn</h2>
+        <button id="btn-reset-stats" class="text-btn" type="button">Đặt lại</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-value" id="stat-midroll">0</span>
+          <span class="stat-name">Đoạn QC giữa phim</span>
+          <span class="stat-sub" id="stat-saved-time">Tiết kiệm 0s</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-value" id="stat-tvc">0</span>
+          <span class="stat-name">TVC đầu phim</span>
+          <span class="stat-sub" id="stat-tab-count">Tab này: 0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-value" id="stat-other">0</span>
+          <span class="stat-name">Popup &amp; Banner</span>
+          <span class="stat-sub">Đã dọn sạch</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

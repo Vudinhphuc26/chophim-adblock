@@ -1,0 +1,40 @@
+/* Scoped on html[data-cpab-enabled="true"] so Popup toggles apply live */
+
+html[data-cpab-enabled="true"][data-cpab-midroll="true"] div[class*="bg-emerald-400"] {
+  display: none !important;
+}
+
+html[data-cpab-enabled="true"][data-cpab-tvc="true"]
+  :is(
+    div[aria-label="Tiếp tục xem trong tab mới"],
+    button[aria-label="Tắt tiếng TVC"],
+    button[aria-label="Bật tiếng TVC"]
+  ) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  position: fixed !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+}
+
+html[data-cpab-enabled="true"][data-cpab-popups="true"]
+  :is(
+    section[aria-label="Demo popup quang cao"],
+    div.fixed.inset-0:has(> section[aria-label="Demo popup quang cao"])
+  ) {
+  display: none !important;
+}
+
+html[data-cpab-enabled="true"][data-cpab-banners="true"]
+  :is(
+    section[aria-label="Quang cao"],
+    div.fixed.bottom-0:has(> section[aria-label="Quang cao"]),
+    button[aria-label="Tat banner quang cao trong 30 phut"],
+    a[rel~="sponsored"][aria-label^="Mo quang cao "],
+    [data-cl-spot],
+    img[src*="/ads/webp/"],
+    img[src*="ads-blocker.jpg"]
+  ) {
+  display: none !important;
+}

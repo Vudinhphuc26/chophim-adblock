@@ -1,0 +1,387 @@
+@layer base, theme, components, utilities;
+
+@layer theme {
+  :root {
+    --bg-canvas-light: #f8fafc;
+    --bg-canvas-dark: #0b1120;
+    --bg-surface-light: #ffffff;
+    --bg-surface-dark: #131c31;
+    --bg-subtle-light: #f1f5f9;
+    --bg-subtle-dark: #1e293b;
+    --border-light: #e2e8f0;
+    --border-dark: #283548;
+    --text-primary-light: #0f172a;
+    --text-primary-dark: #f1f5f9;
+    --text-muted-light: #475569;
+    --text-muted-dark: #94a3b8;
+    --accent-light: #059669;
+    --accent-dark: #10b981;
+    --accent-hover-light: #047857;
+    --accent-hover-dark: #34d399;
+    --focus-light: #0284c7;
+    --focus-dark: #38bdf8;
+    --track-off-light: #cbd5e1;
+    --track-off-dark: #334155;
+
+    --bg-canvas: var(--bg-canvas-light);
+    --bg-surface: var(--bg-surface-light);
+    --bg-subtle: var(--bg-subtle-light);
+    --border-color: var(--border-light);
+    --text-primary: var(--text-primary-light);
+    --text-muted: var(--text-muted-light);
+    --accent: var(--accent-light);
+    --accent-hover: var(--accent-hover-light);
+    --focus-ring: var(--focus-light);
+    --track-off: var(--track-off-light);
+
+    @media (prefers-color-scheme: dark) {
+      --bg-canvas: var(--bg-canvas-dark);
+      --bg-surface: var(--bg-surface-dark);
+      --bg-subtle: var(--bg-subtle-dark);
+      --border-color: var(--border-dark);
+      --text-primary: var(--text-primary-dark);
+      --text-muted: var(--text-muted-dark);
+      --accent: var(--accent-dark);
+      --accent-hover: var(--accent-hover-dark);
+      --focus-ring: var(--focus-dark);
+      --track-off: var(--track-off-dark);
+    }
+
+    @supports (color: light-dark(white, black)) {
+      --bg-canvas: light-dark(var(--bg-canvas-light), var(--bg-canvas-dark));
+      --bg-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+      --bg-subtle: light-dark(var(--bg-subtle-light), var(--bg-subtle-dark));
+      --border-color: light-dark(var(--border-light), var(--border-dark));
+      --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
+      --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
+      --accent: light-dark(var(--accent-light), var(--accent-dark));
+      --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+      --focus-ring: light-dark(var(--focus-light), var(--focus-dark));
+      --track-off: light-dark(var(--track-off-light), var(--track-off-dark));
+    }
+
+    color-scheme: light dark;
+    accent-color: var(--accent);
+  }
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    inline-size: 360px;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  h1,
+  h2,
+  p,
+  ul {
+    margin: 0;
+    padding: 0;
+  }
+
+  ul {
+    list-style: none;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    border: none;
+    background: none;
+  }
+
+  button:focus-visible,
+  input[type="checkbox"][role="switch"]:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .shell {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-icon {
+    border-radius: 8px;
+    display: block;
+  }
+
+  .brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .brand-subtitle {
+    font-size: 11.5px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .brand-subtitle[data-paused="true"] {
+    color: var(--text-muted);
+  }
+
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 11px 12px;
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+
+  .domain-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .domain-value {
+    font-size: 14px;
+    font-weight: 700;
+    margin-block-start: 2px;
+  }
+
+  .domain-meta {
+    margin-block-start: 4px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    word-break: break-word;
+  }
+
+  .domain-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-block-start: 10px;
+  }
+
+  .icon-btn {
+    inline-size: 30px;
+    block-size: 30px;
+    border-radius: 8px;
+    background: var(--bg-subtle);
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 700;
+    transition: transform 0.15s ease, background-color 0.15s ease;
+  }
+
+  .icon-btn:hover:not(:disabled) {
+    background: var(--border-color);
+  }
+
+  .icon-btn[data-spinning="true"] {
+    animation: cpab-spin 0.8s linear infinite;
+  }
+
+  .btn-primary {
+    inline-size: 100%;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 12.5px;
+    text-align: center;
+    transition: background-color 0.15s ease;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  .btn-secondary {
+    inline-size: 100%;
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    font-weight: 600;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .btn-secondary:hover {
+    background: var(--border-color);
+  }
+
+  .layer-list {
+    margin-block-start: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .layer-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-block-end: 8px;
+    border-block-end: 1px solid var(--border-color);
+    transition: opacity 0.15s ease;
+  }
+
+  .layer-item:last-child {
+    padding-block-end: 0;
+    border-block-end: none;
+  }
+
+  .layer-item:has(input:disabled) {
+    opacity: 0.48;
+  }
+
+  .layer-label {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    cursor: pointer;
+    flex: 1;
+  }
+
+  .layer-title {
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .layer-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  /* Accessible role="switch" control */
+  input[type="checkbox"][role="switch"] {
+    appearance: none;
+    position: relative;
+    inline-size: 38px;
+    block-size: 22px;
+    border-radius: 999px;
+    background: var(--track-off);
+    cursor: pointer;
+    flex-shrink: 0;
+    margin: 0;
+    transition: background-color 0.18s ease;
+  }
+
+  input[type="checkbox"][role="switch"]::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 3px;
+    inset-inline-start: 3px;
+    inline-size: 16px;
+    block-size: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s ease;
+  }
+
+  input[type="checkbox"][role="switch"]:checked {
+    background: var(--accent);
+  }
+
+  input[type="checkbox"][role="switch"]:checked::after {
+    transform: translateX(16px);
+  }
+
+  input[type="checkbox"][role="switch"]:disabled {
+    cursor: not-allowed;
+  }
+
+  .stats-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .text-btn {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+
+  .text-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-subtle);
+  }
+
+  .stats-grid {
+    margin-block-start: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat-box {
+    background: var(--bg-subtle);
+    border-radius: 8px;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+  }
+
+  .stat-value {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-name {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .stat-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes cpab-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

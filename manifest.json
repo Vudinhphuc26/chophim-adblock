@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "Chợ Phim AdBlock",
+  "version": "1.0.0",
+  "description": "Chặn đoạn quảng cáo màu xanh chen giữa phim (.m3u8), bỏ qua TVC đầu phim, chặn popup/popunder và ẩn toàn bộ banner trên Chợ Phim.",
+  "permissions": [
+    "storage",
+    "declarativeNetRequest",
+    "declarativeNetRequestWithHostAccess",
+    "scripting",
+    "alarms",
+    "tabs",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "*://*.chophim.fit/*",
+    "*://*.chophim.app/*",
+    "*://*.chophim.fun/*",
+    "https://u.gy/*",
+    "*://*/*"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Chợ Phim AdBlock",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.chophim.fit/*",
+        "*://*.chophim.app/*",
+        "*://*.chophim.fun/*"
+      ],
+      "js": ["content/bridge.js"],
+      "css": ["content/cosmetic.css"],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "*://*.chophim.fit/*",
+        "*://*.chophim.app/*",
+        "*://*.chophim.fun/*"
+      ],
+      "js": ["content/injected-main.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

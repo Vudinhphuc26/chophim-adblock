@@ -1,0 +1,457 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import { stripHlsAds } from "../shared/hls-sanitizer.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+
+function readPngDimensions(filePath) {
+  const buf = fs.readFileSync(filePath);
+  const pngSig = "89504e470d0a1a0a";
+  assert.equal(buf.subarray(0, 8).toString("hex"), pngSig, `${filePath} is not a valid PNG`);
+  return {
+    width: buf.readUInt32BE(16),
+    height: buf.readUInt32BE(20),
+  };
+}
+
+// Re-implementation of chophim.fit's own lq() detector to ensure 0 green ranges remain
+function chophimLqDetector(playlistText) {
+  const lines = playlistText.split(/\r?\n/);
+  const lK = "#EXT-X-DISCONTINUITY";
+  const lH = /^#EXT-X-KEY:(?:[^,]*,)*METHOD=NONE(?:,|$)/i;
+  const lV = /^\/v\d+\//i;
+  const lW = (line) => Boolean(line.trim()) && !line.trim().startsWith("#");
+
+  const discIndices = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim() === lK) discIndices.push(i);
+  }
+  const matches = [];
+  for (let k = 0; k < discIndices.length - 1; k++) {
+    const start = discIndices[k];
+    const end = discIndices[k + 1];
+    const slice = lines.slice(start + 1, end);
+    if (slice.some((l) => lH.test(l.trim())) && slice.some((l) => lW(l) && lV.test(l.trim()))) {
+      matches.push({ start, end });
+    }
+  }
+  return matches;
+}
+
+// 1. Validate manifest.json, referenced files, and PNG dimensions
+const manifestPath = path.join(ROOT, "manifest.json");
+const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+assert.equal(manifest.manifest_version, 3, "manifest_version must be 3");
+assert.ok(manifest.background?.service_worker, "background.service_worker required");
+assert.ok(fs.existsSync(path.join(ROOT, manifest.background.service_worker)), "SW file missing");
+assert.ok(fs.existsSync(path.join(ROOT, manifest.action.default_popup)), "Popup HTML missing");
+
+for (const cs of manifest.content_scripts || []) {
+  for (const jsFile of cs.js || []) {
+    assert.ok(fs.existsSync(path.join(ROOT, jsFile)), `Missing content script: ${jsFile}`);
+  }
+  for (const cssFile of cs.css || []) {
+    assert.ok(fs.existsSync(path.join(ROOT, cssFile)), `Missing content CSS: ${cssFile}`);
+  }
+  for (const match of cs.matches || []) {
+    assert.notEqual(match, "<all_urls>", "Static content_scripts must not use <all_urls>");
+  }
+}
+
+for (const [sizeStr, iconRelPath] of Object.entries(manifest.icons || {})) {
+  const expected = Number(sizeStr);
+  const full = path.join(ROOT, iconRelPath);
+  assert.ok(fs.existsSync(full), `Missing icon ${iconRelPath}`);
+  const dims = readPngDimensions(full);
+  assert.equal(dims.width, expected, `${iconRelPath} width mismatch`);
+  assert.equal(dims.height, expected, `${iconRelPath} height mismatch`);
+}
+
+// 2. Static MV3 & code quality checks
+const jsFiles = [
+  "shared/hls-sanitizer.js",
+  "background/service-worker.js",
+  "content/bridge.js",
+  "content/injected-main.js",
+  "popup/popup.js",
+];
+
+for (const rel of jsFiles) {
+  const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+  assert.ok(!src.includes(".then("), `${rel} must use async/await, found .then(`);
+  assert.ok(!/\beval\s*\(/.test(src), `${rel} must not use eval(`);
+}
+
+const swSrc = fs.readFileSync(path.join(ROOT, "background/service-worker.js"), "utf8");
+const topLevelMutable = swSrc
+  .split("\n")
+  .filter((line) => /^(let|var)\s+/.test(line));
+assert.equal(
+  topLevelMutable.length,
+  0,
+  `service-worker.js must have zero top-level mutable globals, found: ${topLevelMutable.join("; ")}`
+);
+
+const popupHtml = fs.readFileSync(path.join(ROOT, "popup/popup.html"), "utf8");
+assert.ok(!/<script(?![^>]*\bsrc=)/i.test(popupHtml), "popup.html must not have inline scripts");
+assert.ok(!/\son[a-z]+\s*=/i.test(popupHtml), "popup.html must not have inline event handlers");
+
+const popupCss = fs.readFileSync(path.join(ROOT, "popup/popup.css"), "utf8");
+assert.ok(!/^\s*\*\s*\{/m.test(popupCss), "popup.css must not use global * reset");
+
+// 3. HLS Sanitizer Unit Tests
+// Test 1: KK Naruto Shippuden Tập 262 pattern
+{
+  const lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:6", "#EXT-X-MEDIA-SEQUENCE:0"];
+  for (let i = 0; i < 40; i++) {
+    lines.push("#EXTINF:6.000,", `/20240903/kyW8tnvO/2000kb/hls/convertv7/seg_${i}.ts`);
+  }
+  lines.push(
+    "#EXT-X-DISCONTINUITY",
+    "#EXT-X-KEY:METHOD=NONE",
+    "#EXTINF:5.000,",
+    "/v7/ad001.ts",
+    "#EXTINF:5.000,",
+    "/v7/ad002.ts",
+    "#EXTINF:5.000,",
+    "/v7/ad003.ts",
+    "#EXT-X-DISCONTINUITY"
+  );
+  for (let i = 40; i < 80; i++) {
+    lines.push("#EXTINF:6.000,", `/20240903/kyW8tnvO/2000kb/hls/convertv7/seg_${i}.ts`);
+  }
+  lines.push("#EXT-X-ENDLIST");
+
+  const raw = lines.join("\n");
+  assert.equal(chophimLqDetector(raw).length, 1, "Pre-condition: input should have 1 KK green ad block");
+  const out = stripHlsAds(raw, "https://s4.phim1280.tv/20240903/kyW8tnvO/2000kb/hls/index.m3u8");
+  assert.equal(out.removedBlocks, 1);
+  assert.equal(out.removedSeconds, 15);
+  assert.ok(!out.text.includes("/v7/ad001.ts"), "Ad segments must be stripped");
+  assert.ok(out.text.includes("convertv7/seg_0.ts"), "Movie convertv7 segments must remain");
+  assert.ok(out.text.includes("convertv7/seg_79.ts"), "Trailing movie segments must remain");
+  assert.equal(chophimLqDetector(out.text).length, 0, "Output must have 0 green ad blocks");
+}
+
+// Test 2: Multi-server foreign directory & encrypted-to-NONE heuristic
+{
+  const lines = [
+    "#EXTM3U",
+    "#EXT-X-VERSION:3",
+    "#EXT-X-TARGETDURATION:6",
+    '#EXT-X-KEY:METHOD=AES-128,URI="https://cdn.example.com/key.bin"',
+  ];
+  for (let i = 0; i < 35; i++) {
+    lines.push("#EXTINF:6.000,", `seg_${i}.ts`);
+  }
+  lines.push(
+    "#EXT-X-DISCONTINUITY",
+    "#EXT-X-KEY:METHOD=NONE",
+    "#EXTINF:5.000,",
+    "https://ads.othercdn.net/promo/a1.ts",
+    "#EXTINF:5.000,",
+    "https://ads.othercdn.net/promo/a2.ts",
+    "#EXTINF:5.000,",
+    "https://ads.othercdn.net/promo/a3.ts",
+    "#EXTINF:5.000,",
+    "https://ads.othercdn.net/promo/a4.ts",
+    "#EXTINF:5.000,",
+    "https://ads.othercdn.net/promo/a5.ts",
+    "#EXT-X-DISCONTINUITY",
+    '#EXT-X-KEY:METHOD=AES-128,URI="https://cdn.example.com/key.bin"'
+  );
+  for (let i = 35; i < 60; i++) {
+    lines.push("#EXTINF:6.000,", `seg_${i}.ts`);
+  }
+  lines.push("#EXT-X-ENDLIST");
+
+  const out = stripHlsAds(lines.join("\n"), "https://cdn.example.com/movie/ep1/index.m3u8");
+  assert.equal(out.removedBlocks, 1);
+  assert.equal(out.removedSeconds, 25);
+  assert.ok(!out.text.includes("ads.othercdn.net"));
+  assert.ok(out.text.includes("seg_0.ts") && out.text.includes("seg_59.ts"));
+}
+
+// Test 3: False-positive safety (same directory discontinuity + short <180s clip)
+{
+  const lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:6"];
+  for (let i = 0; i < 12; i++) {
+    lines.push("#EXTINF:6.000,", `part_${i}.ts`);
+  }
+  lines.push("#EXT-X-DISCONTINUITY");
+  for (let i = 12; i < 20; i++) {
+    lines.push("#EXTINF:6.000,", `part_${i}.ts`);
+  }
+  lines.push("#EXT-X-DISCONTINUITY");
+  for (let i = 20; i < 25; i++) {
+    lines.push("#EXTINF:6.000,", `part_${i}.ts`);
+  }
+  lines.push("#EXT-X-ENDLIST");
+
+  const raw = lines.join("\n");
+  const out = stripHlsAds(raw, "https://cdn.example.com/clip/index.m3u8");
+  assert.equal(out.removedBlocks, 0);
+  assert.equal(out.text, raw);
+}
+
+// 4. Behavioral Runtime Simulations for content/injected-main.js
+async function runBehavioralTests() {
+  const kkPlaylistLines = [
+    "#EXTM3U",
+    "#EXT-X-VERSION:3",
+    "#EXT-X-TARGETDURATION:6",
+    "#EXT-X-MEDIA-SEQUENCE:0",
+  ];
+  for (let i = 0; i < 30; i++) {
+    kkPlaylistLines.push("#EXTINF:6.000,", `/20240903/kyW8tnvO/2000kb/hls/convertv7/seg_${i}.ts`);
+  }
+  kkPlaylistLines.push(
+    "#EXT-X-DISCONTINUITY",
+    "#EXT-X-KEY:METHOD=NONE",
+    "#EXTINF:5.000,",
+    "/v7/ad001.ts",
+    "#EXTINF:5.000,",
+    "/v7/ad002.ts",
+    "#EXT-X-DISCONTINUITY"
+  );
+  for (let i = 30; i < 60; i++) {
+    kkPlaylistLines.push("#EXTINF:6.000,", `/20240903/kyW8tnvO/2000kb/hls/convertv7/seg_${i}.ts`);
+  }
+  kkPlaylistLines.push("#EXT-X-ENDLIST");
+  const kkPlaylist = kkPlaylistLines.join("\n");
+
+  class MockEventTarget {
+    constructor() {
+      this._listeners = new Map();
+    }
+    addEventListener(type, fn) {
+      if (!this._listeners.has(type)) this._listeners.set(type, []);
+      this._listeners.get(type).push(fn);
+    }
+    dispatchEvent(event) {
+      const list = this._listeners.get(event.type) || [];
+      for (const fn of list) fn.call(this, event);
+      return true;
+    }
+  }
+
+  class Element extends MockEventTarget {
+    constructor(tagName = "DIV") {
+      super();
+      this.tagName = tagName;
+      this._attrs = new Map();
+      this.children = [];
+      this.isConnected = true;
+      this.style = {};
+      this.textContent = "";
+    }
+    setAttribute(k, v) {
+      this._attrs.set(k, String(v));
+    }
+    getAttribute(k) {
+      return this._attrs.has(k) ? this._attrs.get(k) : null;
+    }
+    removeAttribute(k) {
+      this._attrs.delete(k);
+    }
+    closest() {
+      return null;
+    }
+    querySelector(sel) {
+      if (sel === "video") {
+        return this.children.find((c) => c instanceof HTMLVideoElement) || null;
+      }
+      return null;
+    }
+  }
+
+  class HTMLElement extends Element {}
+  class HTMLVideoElement extends HTMLElement {
+    constructor() {
+      super("VIDEO");
+      this.muted = false;
+      this.paused = false;
+      this.duration = 1200;
+      this.currentTime = 0;
+    }
+    pause() {
+      this.paused = true;
+    }
+  }
+
+  class MockXMLHttpRequest extends MockEventTarget {
+    constructor() {
+      super();
+      this.readyState = 0;
+      this.status = 0;
+      this.responseType = "";
+      this._rawText = "";
+    }
+    open() {}
+    send() {}
+    get responseText() {
+      return this._rawText;
+    }
+    get response() {
+      return this._rawText;
+    }
+  }
+
+  const storageMap = new Map();
+  const localStorage = {
+    getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+    setItem: (k, v) => storageMap.set(k, String(v)),
+    removeItem: (k) => storageMap.delete(k),
+  };
+
+  let tvcContainer = null;
+  let observerCb = null;
+  const statsLog = [];
+  const intervals = new Set();
+
+  const documentElement = new HTMLElement("HTML");
+  const document = {
+    documentElement,
+    _listeners: new Map(),
+    addEventListener(type, fn) {
+      if (!this._listeners.has(type)) this._listeners.set(type, []);
+      this._listeners.get(type).push(fn);
+    },
+    querySelector(sel) {
+      if (sel === '[aria-label="Tiếp tục xem trong tab mới"]') return tvcContainer;
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+  };
+
+  const sandboxWindow = new MockEventTarget();
+  Object.assign(sandboxWindow, {
+    location: new URL("https://chophim.fit/xem/naruto-shippuden"),
+    localStorage,
+    document,
+    XMLHttpRequest: MockXMLHttpRequest,
+    Element,
+    HTMLElement,
+    HTMLVideoElement,
+    Event,
+    CustomEvent,
+    URL,
+    Response,
+    Headers,
+    setTimeout,
+    clearTimeout,
+    requestAnimationFrame: (cb) => setTimeout(cb, 16),
+    setInterval: (fn, ms) => {
+      const id = setInterval(fn, ms);
+      intervals.add(id);
+      return id;
+    },
+    clearInterval: (id) => {
+      intervals.delete(id);
+      clearInterval(id);
+    },
+    MutationObserver: class {
+      constructor(cb) {
+        observerCb = cb;
+      }
+      observe() {}
+    },
+    open: () => ({ closed: false }),
+    fetch: async () =>
+      new Response(kkPlaylist, {
+        status: 200,
+        headers: { "content-type": "application/vnd.apple.mpegurl" },
+      }),
+  });
+  sandboxWindow.window = sandboxWindow;
+
+  sandboxWindow.addEventListener("cpab:stat", (e) => {
+    statsLog.push(e.detail);
+  });
+
+  const injectedSrc = fs.readFileSync(path.join(ROOT, "content/injected-main.js"), "utf8");
+  vm.runInNewContext(injectedSrc, sandboxWindow);
+
+  try {
+    // Behavioral Test 1: XHR listener ordering (open -> caller attaches readystatechange -> readyState=4)
+    {
+      const xhr = new sandboxWindow.XMLHttpRequest();
+      xhr.open("GET", "https://s4.phim1280.tv/20240903/kyW8tnvO/2000kb/hls/index.m3u8");
+      let hlsSeenResponseText = "";
+      let hlsSeenResponse = "";
+      xhr.addEventListener("readystatechange", () => {
+        if (xhr.readyState === 4) {
+          hlsSeenResponseText = xhr.responseText;
+          hlsSeenResponse = xhr.response;
+        }
+      });
+      xhr._rawText = kkPlaylist;
+      xhr.status = 200;
+      xhr.readyState = 4;
+      xhr.dispatchEvent(new Event("readystatechange"));
+
+      assert.ok(!hlsSeenResponseText.includes("/v7/ad001.ts"), "XHR responseText must strip /v7/ ads");
+      assert.ok(!hlsSeenResponse.includes("/v7/ad001.ts"), "XHR response must strip /v7/ ads");
+      assert.ok(hlsSeenResponseText.includes("convertv7/seg_0.ts"), "Movie segments must remain");
+      assert.ok(statsLog.some((s) => s.category === "midroll"), "midroll stat must fire");
+    }
+
+    // Behavioral Test 2: fetch .m3u8 hook
+    {
+      const res = await sandboxWindow.fetch(
+        "https://s4.phim1280.tv/20240903/kyW8tnvO/2000kb/hls/fetch-test.m3u8"
+      );
+      const body = await res.text();
+      assert.ok(!body.includes("/v7/ad001.ts"), "fetch response must strip /v7/ ads");
+      assert.ok(body.includes("convertv7/seg_59.ts"), "fetch response must preserve movie segments");
+    }
+
+    // Behavioral Test 3: Delayed SSR Hydration TVC bypass (<350ms, not 3,000ms)
+    {
+      const t0 = Date.now();
+      const video = new HTMLVideoElement();
+      tvcContainer = new HTMLElement("DIV");
+      tvcContainer.children.push(video);
+      observerCb?.([]);
+
+      // Simulate React hydrating <video onEnded={...}> 180ms after initial SSR HTML
+      let unmountedAt = null;
+      await new Promise((resolve) => {
+        setTimeout(() => {
+          video.addEventListener("ended", () => {
+            video.isConnected = false;
+            tvcContainer = null;
+            unmountedAt = Date.now();
+            resolve();
+          });
+        }, 180);
+        setTimeout(() => resolve(), 500);
+      });
+
+      assert.notEqual(unmountedAt, null, "Delayed-hydrated TVC video must be ended & unmounted");
+      const elapsed = unmountedAt - t0;
+      assert.ok(elapsed < 350, `Expected TVC bypass under 350ms, took ${elapsed}ms`);
+      assert.ok(statsLog.some((s) => s.category === "tvc"), "tvc stat must fire");
+    }
+
+    // Behavioral Test 4: Popunder guards & window.open block
+    {
+      assert.equal(documentElement.getAttribute("data-popunder-exempt"), "true");
+      assert.ok(Boolean(localStorage.getItem("chophim:popunder-last-shown")));
+      const opened = sandboxWindow.open("https://tinyurl.com/2wrb84c7", "_blank");
+      assert.equal(opened, null, "Ad redirect window.open must return null");
+      assert.ok(statsLog.some((s) => s.category === "popups"), "popups stat must fire");
+    }
+  } finally {
+    for (const id of intervals) clearInterval(id);
+  }
+}
+
+await runBehavioralTests();
+console.log("ALL CHECKS PASSED");
