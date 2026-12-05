@@ -597,14 +597,34 @@
     updateSkipIntroUi();
   }
 
+  function isMainVideoCandidate(v) {
+    if (!(v instanceof HTMLVideoElement)) return false;
+    if (v.closest('[aria-label="Tiếp tục xem trong tab mới"]')) return false;
+    if (v.style?.left === "-9999px") return false;
+    return true;
+  }
+
   function findMainVideo() {
-    const videos = document.querySelectorAll("video");
-    for (const v of videos) {
-      if (!(v instanceof HTMLVideoElement)) continue;
-      if (v.closest('[aria-label="Tiếp tục xem trong tab mới"]')) continue;
-      return v;
+    const wrap = document.querySelector(".cpab-skip-intro-wrap");
+    let ancestor = wrap?.parentElement || null;
+    while (ancestor) {
+      const vids = ancestor.querySelectorAll ? ancestor.querySelectorAll("video") : [];
+      for (const v of vids) {
+        if (isMainVideoCandidate(v) && Number.isFinite(v.duration) && v.duration > 0) {
+          return v;
+        }
+      }
+      ancestor = ancestor.parentElement || null;
     }
-    return null;
+
+    const videos = document.querySelectorAll("video");
+    let fallback = null;
+    for (const v of videos) {
+      if (!isMainVideoCandidate(v)) continue;
+      if (Number.isFinite(v.duration) && v.duration > 0) return v;
+      if (!fallback) fallback = v;
+    }
+    return fallback;
   }
 
   function performSkipIntro() {
@@ -616,6 +636,7 @@
       video.currentTime + skipSec,
       Math.max(0, video.duration - 0.5)
     );
+    video.dispatchEvent(new Event("timeupdate"));
     return true;
   }
 
@@ -631,20 +652,28 @@
     if (!wrap) return;
     const activeSec = getActiveSkipSeconds();
     const label = formatSkipLabel(activeSec);
+    const nextText = `Skip +${label}`;
+    const nextTitle = `Bỏ qua Intro +${label} (Phím S)`;
+    const nextAria = `Bỏ qua Intro +${label}`;
+
     const skipBtn = wrap.querySelector(".cpab-skip-btn");
     if (skipBtn) {
-      skipBtn.textContent = `Skip +${label}`;
-      skipBtn.setAttribute("title", `Bỏ qua Intro +${label} (Phím S)`);
-      skipBtn.setAttribute("aria-label", `Bỏ qua Intro +${label}`);
+      if (skipBtn.textContent !== nextText) skipBtn.textContent = nextText;
+      if (skipBtn.getAttribute("title") !== nextTitle) skipBtn.setAttribute("title", nextTitle);
+      if (skipBtn.getAttribute("aria-label") !== nextAria) skipBtn.setAttribute("aria-label", nextAria);
     }
     const input = wrap.querySelector(".cpab-skip-input");
-    if (input && document.activeElement !== input) {
-      input.value = String(activeSec);
+    const activeSecStr = String(activeSec);
+    if (input && document.activeElement !== input && input.value !== activeSecStr) {
+      input.value = activeSecStr;
     }
     const presets = wrap.querySelectorAll(".cpab-skip-preset");
     for (const btn of presets) {
       const val = Number(btn.getAttribute("data-seconds"));
-      btn.setAttribute("data-active", String(val === activeSec));
+      const activeStr = String(val === activeSec);
+      if (btn.getAttribute("data-active") !== activeStr) {
+        btn.setAttribute("data-active", activeStr);
+      }
     }
   }
 
@@ -717,7 +746,14 @@
     wrap.appendChild(editBtn);
     wrap.appendChild(popover);
 
-    for (const evtName of ["mousedown", "pointerdown", "click", "keydown"]) {
+    for (const evtName of [
+      "mousedown",
+      "pointerdown",
+      "touchstart",
+      "touchend",
+      "click",
+      "keydown",
+    ]) {
       wrap.addEventListener(evtName, stopControlEvent);
     }
 
@@ -761,11 +797,17 @@
     }
 
     const forwardBtn = document.querySelector('button[aria-label="Tua toi 10 giay"]');
-    const leftGroup = forwardBtn?.parentElement?.parentElement;
+    const seekGroup = forwardBtn?.parentElement;
+    const leftGroup = seekGroup?.parentElement;
     if (!leftGroup) return;
 
     if (!leftGroup.querySelector(".cpab-skip-intro-wrap")) {
-      leftGroup.appendChild(buildSkipIntroControl());
+      const wrap = buildSkipIntroControl();
+      if (seekGroup.nextSibling) {
+        leftGroup.insertBefore(wrap, seekGroup.nextSibling);
+      } else {
+        leftGroup.appendChild(wrap);
+      }
     }
     updateSkipIntroUi();
   }

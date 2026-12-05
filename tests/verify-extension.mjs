@@ -263,6 +263,21 @@ async function runBehavioralTests() {
     removeAttribute(k) {
       this._attrs.delete(k);
     }
+    get nextSibling() {
+      if (!this.parentElement) return null;
+      const idx = this.parentElement.children.indexOf(this);
+      return idx >= 0 && idx + 1 < this.parentElement.children.length
+        ? this.parentElement.children[idx + 1]
+        : null;
+    }
+    insertBefore(newNode, refNode) {
+      if (!refNode) return this.appendChild(newNode);
+      const idx = this.children.indexOf(refNode);
+      if (idx === -1) return this.appendChild(newNode);
+      newNode.parentElement = this;
+      this.children.splice(idx, 0, newNode);
+      return newNode;
+    }
     appendChild(child) {
       child.parentElement = this;
       this.children.push(child);
@@ -520,7 +535,9 @@ async function runBehavioralTests() {
       const forwardBtn = new HTMLElement("BUTTON");
       forwardBtn.setAttribute("aria-label", "Tua toi 10 giay");
       seekGroup.appendChild(forwardBtn);
+      const volumeTimeGroup = new HTMLElement("DIV");
       playerLeftGroup.appendChild(seekGroup);
+      playerLeftGroup.appendChild(volumeTimeGroup);
 
       mainVideo = new HTMLVideoElement();
       mainVideo.duration = 1424;
@@ -544,8 +561,40 @@ async function runBehavioralTests() {
 
       const wrap = playerLeftGroup.querySelector(".cpab-skip-intro-wrap");
       assert.ok(wrap, "Skip Intro control must mount inside player leftGroup");
+      assert.equal(
+        playerLeftGroup.children[1],
+        wrap,
+        "Skip Intro control must mount immediately after seekGroup, BEFORE volumeTimeGroup"
+      );
       const skipBtn = wrap.querySelector(".cpab-skip-btn");
       assert.equal(skipBtn.textContent, "Skip +1:30");
+
+      // Spy on skipBtn.textContent writes to confirm 0 redundant TextNode thrashing on identical updates
+      let textWrites = 0;
+      let storedText = skipBtn.textContent;
+      Object.defineProperty(skipBtn, "textContent", {
+        configurable: true,
+        get: () => storedText,
+        set: (v) => {
+          textWrites += 1;
+          storedText = v;
+        },
+      });
+      sandboxWindow.dispatchEvent(
+        new CustomEvent("cpab:settings-updated", {
+          detail: {
+            enabled: true,
+            blockMidroll: true,
+            blockTvc: true,
+            blockPopups: true,
+            blockBanners: true,
+            skipIntroEnabled: true,
+            skipIntroDefaultSeconds: 90,
+            skipIntroPerSeries: {},
+          },
+        })
+      );
+      assert.equal(textWrites, 0, "Identical settings update must perform 0 redundant textContent writes");
 
       // Click Skip button -> +90s (10 -> 100)
       skipBtn.dispatchEvent({
