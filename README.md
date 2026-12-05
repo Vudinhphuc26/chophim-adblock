@@ -28,7 +28,7 @@ Tiện ích mở rộng chặn toàn bộ quảng cáo trên **Chợ Phim** (`ch
 
 ### Cách 2: Clone mã nguồn
 ```bash
-git clone https://github.com/<username>/chophim-adblock.git
+git clone https://github.com/Vudinhphuc26/chophim-adblock.git
 ```
 Sau đó mở `chrome://extensions` -> bật **Developer mode** -> **Load unpacked** -> chọn thư mục `chophim-adblock`.
 
