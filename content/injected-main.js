@@ -9,6 +9,9 @@
     blockTvc: true,
     blockPopups: true,
     blockBanners: true,
+    skipIntroEnabled: true,
+    skipIntroDefaultSeconds: 90,
+    skipIntroPerSeries: {},
   };
 
   let settings = loadSettings();
@@ -520,7 +523,295 @@
     }
   }
 
+  // --- Skip Intro Control Bar Button, Per-Series Duration & Shortcut (S) ---
+  const SKIP_PRESETS = [60, 85, 90, 120];
+
+  function clampSkipSeconds(value, fallback = 90) {
+    const num = Math.round(Number(value));
+    if (!Number.isFinite(num)) return fallback;
+    return Math.min(600, Math.max(5, num));
+  }
+
+  function parseSkipSeconds(raw) {
+    if (typeof raw === "number") return clampSkipSeconds(raw);
+    if (typeof raw !== "string") return null;
+    const trimmed = raw.trim().toLowerCase().replace(/s$/, "");
+    if (!trimmed) return null;
+    const mmss = /^(\d{1,2}):([0-5]?\d)$/.exec(trimmed);
+    if (mmss) {
+      const total = Number(mmss[1]) * 60 + Number(mmss[2]);
+      return clampSkipSeconds(total);
+    }
+    if (!/^\d+$/.test(trimmed)) return null;
+    return clampSkipSeconds(Number(trimmed));
+  }
+
+  function formatSkipLabel(seconds) {
+    const sec = clampSkipSeconds(seconds, 90);
+    if (sec >= 60) {
+      const mins = Math.floor(sec / 60);
+      const rem = sec % 60;
+      return `${mins}:${String(rem).padStart(2, "0")}`;
+    }
+    return `${sec}s`;
+  }
+
+  function getCurrentMovieSlug() {
+    const match = /^\/(?:xem|phim)\/([^/?#]+)/i.exec(location.pathname || "");
+    return match ? decodeURIComponent(match[1]) : "";
+  }
+
+  function getActiveSkipSeconds() {
+    const slug = getCurrentMovieSlug();
+    const perSeries = settings.skipIntroPerSeries;
+    if (slug && perSeries && typeof perSeries === "object" && slug in perSeries) {
+      return clampSkipSeconds(perSeries[slug], 90);
+    }
+    return clampSkipSeconds(settings.skipIntroDefaultSeconds, 90);
+  }
+
+  function persistSkipIntroSeconds(seconds) {
+    const clamped = clampSkipSeconds(seconds, 90);
+    const slug = getCurrentMovieSlug();
+    const nextPerSeries = { ...(settings.skipIntroPerSeries || {}) };
+    if (slug) {
+      nextPerSeries[slug] = clamped;
+    } else {
+      settings.skipIntroDefaultSeconds = clamped;
+    }
+    settings = {
+      ...settings,
+      skipIntroDefaultSeconds: slug ? settings.skipIntroDefaultSeconds : clamped,
+      skipIntroPerSeries: nextPerSeries,
+    };
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // Ignore storage errors
+    }
+    window.dispatchEvent(
+      new CustomEvent("cpab:update-skip-intro", {
+        detail: { slug, seconds: clamped, setAsDefault: !slug },
+      })
+    );
+    updateSkipIntroUi();
+  }
+
+  function findMainVideo() {
+    const videos = document.querySelectorAll("video");
+    for (const v of videos) {
+      if (!(v instanceof HTMLVideoElement)) continue;
+      if (v.closest('[aria-label="Tiếp tục xem trong tab mới"]')) continue;
+      return v;
+    }
+    return null;
+  }
+
+  function performSkipIntro() {
+    if (settings.skipIntroEnabled === false) return false;
+    const video = findMainVideo();
+    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return false;
+    const skipSec = getActiveSkipSeconds();
+    video.currentTime = Math.min(
+      video.currentTime + skipSec,
+      Math.max(0, video.duration - 0.5)
+    );
+    return true;
+  }
+
+  function closeSkipPopover() {
+    const popover = document.querySelector(".cpab-skip-popover");
+    if (popover instanceof HTMLElement) {
+      popover.hidden = true;
+    }
+  }
+
+  function updateSkipIntroUi() {
+    const wrap = document.querySelector(".cpab-skip-intro-wrap");
+    if (!wrap) return;
+    const activeSec = getActiveSkipSeconds();
+    const label = formatSkipLabel(activeSec);
+    const skipBtn = wrap.querySelector(".cpab-skip-btn");
+    if (skipBtn) {
+      skipBtn.textContent = `Skip +${label}`;
+      skipBtn.setAttribute("title", `Bỏ qua Intro +${label} (Phím S)`);
+      skipBtn.setAttribute("aria-label", `Bỏ qua Intro +${label}`);
+    }
+    const input = wrap.querySelector(".cpab-skip-input");
+    if (input && document.activeElement !== input) {
+      input.value = String(activeSec);
+    }
+    const presets = wrap.querySelectorAll(".cpab-skip-preset");
+    for (const btn of presets) {
+      const val = Number(btn.getAttribute("data-seconds"));
+      btn.setAttribute("data-active", String(val === activeSec));
+    }
+  }
+
+  function stopControlEvent(event) {
+    event.stopPropagation();
+  }
+
+  function buildSkipIntroControl() {
+    const wrap = document.createElement("div");
+    wrap.className = "cpab-skip-intro-wrap";
+
+    const skipBtn = document.createElement("button");
+    skipBtn.type = "button";
+    skipBtn.className = "cpab-skip-btn";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "cpab-skip-edit-btn";
+    editBtn.textContent = "✎";
+    editBtn.setAttribute("aria-label", "Chỉnh thời gian Skip Intro");
+    editBtn.setAttribute("title", "Chỉnh thời gian Skip Intro");
+
+    const popover = document.createElement("div");
+    popover.className = "cpab-skip-popover";
+    popover.hidden = true;
+
+    const title = document.createElement("div");
+    title.className = "cpab-skip-popover-title";
+    title.textContent = "Thời lượng Skip Intro";
+
+    const presetsRow = document.createElement("div");
+    presetsRow.className = "cpab-skip-presets";
+    for (const sec of SKIP_PRESETS) {
+      const pBtn = document.createElement("button");
+      pBtn.type = "button";
+      pBtn.className = "cpab-skip-preset";
+      pBtn.setAttribute("data-seconds", String(sec));
+      pBtn.textContent = `${sec}s`;
+      pBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        persistSkipIntroSeconds(sec);
+        popover.hidden = true;
+      });
+      presetsRow.appendChild(pBtn);
+    }
+
+    const form = document.createElement("form");
+    form.className = "cpab-skip-form";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "cpab-skip-input";
+    input.placeholder = "90 hoặc 1:30";
+    input.setAttribute("aria-label", "Số giây hoặc mm:ss");
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "cpab-skip-save";
+    saveBtn.textContent = "Lưu";
+
+    form.appendChild(input);
+    form.appendChild(saveBtn);
+
+    popover.appendChild(title);
+    popover.appendChild(presetsRow);
+    popover.appendChild(form);
+
+    wrap.appendChild(skipBtn);
+    wrap.appendChild(editBtn);
+    wrap.appendChild(popover);
+
+    for (const evtName of ["mousedown", "pointerdown", "click", "keydown"]) {
+      wrap.addEventListener(evtName, stopControlEvent);
+    }
+
+    skipBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeSkipPopover();
+      performSkipIntro();
+    });
+
+    editBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const willOpen = popover.hidden;
+      popover.hidden = !willOpen;
+      if (willOpen) {
+        input.value = String(getActiveSkipSeconds());
+        input.focus?.();
+        input.select?.();
+      }
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const parsed = parseSkipSeconds(input.value);
+      if (parsed !== null) {
+        persistSkipIntroSeconds(parsed);
+        popover.hidden = true;
+      }
+    });
+
+    return wrap;
+  }
+
+  function ensureSkipIntroButton() {
+    const existing = document.querySelector(".cpab-skip-intro-wrap");
+    if (settings.skipIntroEnabled === false || !location.pathname.startsWith("/xem/")) {
+      if (existing) existing.remove();
+      return;
+    }
+
+    const forwardBtn = document.querySelector('button[aria-label="Tua toi 10 giay"]');
+    const leftGroup = forwardBtn?.parentElement?.parentElement;
+    if (!leftGroup) return;
+
+    if (!leftGroup.querySelector(".cpab-skip-intro-wrap")) {
+      leftGroup.appendChild(buildSkipIntroControl());
+    }
+    updateSkipIntroUi();
+  }
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest(".cpab-skip-intro-wrap")) {
+        closeSkipPopover();
+      }
+    },
+    true
+  );
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeSkipPopover();
+      return;
+    }
+    if (settings.skipIntroEnabled === false) return;
+    if (event.key !== "s" && event.key !== "S") return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (!location.pathname.startsWith("/xem/")) return;
+
+    const target = event.target;
+    if (target instanceof Element) {
+      const tag = target.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target.isContentEditable
+      ) {
+        return;
+      }
+    }
+
+    if (performSkipIntro()) {
+      event.preventDefault();
+    }
+  });
+
   function scanAdsAndFallbacks() {
+    ensureSkipIntroButton();
     if (!settings.enabled) return;
 
     bypassTvcIfPresent();

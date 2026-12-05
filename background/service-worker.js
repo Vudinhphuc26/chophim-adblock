@@ -10,7 +10,28 @@ const DEFAULT_SETTINGS = {
   blockTvc: true,
   blockPopups: true,
   blockBanners: true,
+  skipIntroEnabled: true,
+  skipIntroDefaultSeconds: 90,
+  skipIntroPerSeries: {},
 };
+
+function clampSkipSeconds(value, fallback = 90) {
+  const num = Math.round(Number(value));
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(600, Math.max(5, num));
+}
+
+function normalizePerSeriesMap(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const result = {};
+  const entries = Object.entries(raw).slice(-200);
+  for (const [slug, sec] of entries) {
+    if (typeof slug === "string" && slug.trim()) {
+      result[slug.trim()] = clampSkipSeconds(sec, 90);
+    }
+  }
+  return result;
+}
 
 const DEFAULT_STATS = {
   midrollCount: 0,
@@ -53,7 +74,14 @@ async function getState() {
     "activeDomains",
     "lastSyncedAt",
   ]);
-  const settings = { ...DEFAULT_SETTINGS, ...(stored.settings || {}) };
+  const rawSettings = stored.settings || {};
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    ...rawSettings,
+    skipIntroEnabled: rawSettings.skipIntroEnabled !== false,
+    skipIntroDefaultSeconds: clampSkipSeconds(rawSettings.skipIntroDefaultSeconds, 90),
+    skipIntroPerSeries: normalizePerSeriesMap(rawSettings.skipIntroPerSeries),
+  };
   const stats = { ...DEFAULT_STATS, ...(stored.stats || {}) };
   const primaryDomain = normalizeDomain(stored.primaryDomain) || "chophim.fit";
   const mergedSet = new Set([
@@ -479,6 +507,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const { tabCounts = {} } = await chrome.storage.session.get("tabCounts");
         const count = tabCounts[String(message.tabId)] || 0;
         sendResponse({ ok: true, count });
+        return;
+      }
+
+      if (message?.type === "SET_SKIP_INTRO") {
+        const { slug = "", seconds, setAsDefault = false } = message.payload || {};
+        const clamped = clampSkipSeconds(seconds, 90);
+        const state = await getState();
+        const nextSettings = {
+          ...state.settings,
+          skipIntroPerSeries: { ...(state.settings.skipIntroPerSeries || {}) },
+        };
+        const cleanSlug = typeof slug === "string" ? slug.trim() : "";
+
+        if (setAsDefault || !cleanSlug) {
+          nextSettings.skipIntroDefaultSeconds = clamped;
+        }
+        if (cleanSlug && !setAsDefault) {
+          delete nextSettings.skipIntroPerSeries[cleanSlug];
+          nextSettings.skipIntroPerSeries[cleanSlug] = clamped;
+          const keys = Object.keys(nextSettings.skipIntroPerSeries);
+          if (keys.length > 200) {
+            for (const oldKey of keys.slice(0, keys.length - 200)) {
+              delete nextSettings.skipIntroPerSeries[oldKey];
+            }
+          }
+        }
+
+        await chrome.storage.local.set({ settings: nextSettings });
+        const updated = await getState();
+        sendResponse({ ok: true, ...updated });
         return;
       }
 

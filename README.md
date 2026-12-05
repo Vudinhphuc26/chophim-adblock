@@ -16,11 +16,14 @@ Tiện ích mở rộng chặn toàn bộ quảng cáo trên **Chợ Phim** (`ch
    - Chặn mạng đối với `bartererfaxtingling.com`, `analytics.chophim.app`, `/ads/webp/*` và ẩn sạch banner cố định/inline.
 5. **Tự động bám tên miền mới từ `u.gy/chophim`**:
    - Tự dò tên miền đích của `https://u.gy/chophim` định kỳ và mỗi khi bạn mở liên kết rút gọn, tự động kích hoạt chặn quảng cáo cho tên miền mới mà không chạy script trên các trang web khác.
+6. **Nút Skip Intro tùy chỉnh trên thanh phát phim (Phím `S`)**:
+   - Thêm nút `Skip +1:30` (mặc định tua tiến 90 giây) ngay trên thanh điều khiển video (hoạt động cả khi Fullscreen) kèm nút chỉnh nhanh (`60s` / `85s` / `90s` / `120s` hoặc nhập `mm:ss` / số giây).
+   - Tự động lưu thời lượng riêng cho từng bộ phim (ví dụ Naruto giữ `90s`, phim khác chỉnh `85s`) và hỗ trợ phím tắt `S`.
 
 ## Cách cài đặt trên Chrome / Edge / Brave / Cốc Cốc
 
 ### Cách 1: Tải bản Release `.zip` (Khuyên dùng)
-1. Tải tệp `chophim-adblock-v1.0.0.zip` tại mục **Releases** của repository này và giải nén ra một thư mục.
+1. Tải tệp `chophim-adblock-v1.1.0.zip` tại mục **Releases** của repository này và giải nén ra một thư mục.
 2. Mở trình duyệt và truy cập `chrome://extensions` (hoặc `edge://extensions`).
 3. Bật công tắc **Developer mode (Chế độ dành cho nhà phát triển)** ở góc trên bên phải.
 4. Nhấn **Load unpacked (Tải tiện ích đã giải nén)** và chọn thư mục vừa giải nén (thư mục chứa `manifest.json`).

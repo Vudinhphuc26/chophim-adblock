@@ -82,6 +82,40 @@
       </ul>
     </section>
 
+    <section class="card skip-card" aria-labelledby="skip-heading">
+      <div class="skip-header">
+        <div>
+          <h2 id="skip-heading" class="section-label">Skip Intro (Phím S)</h2>
+          <p class="skip-context" id="skip-context">Mặc định cho mọi phim</p>
+        </div>
+        <input
+          id="toggle-skip-intro"
+          type="checkbox"
+          role="switch"
+          aria-label="Bật nút Skip Intro trên thanh phát"
+          checked
+        >
+      </div>
+      <div class="skip-presets" role="group" aria-label="Chọn nhanh thời lượng Skip Intro">
+        <button class="preset-chip" type="button" data-skip-preset="60">60s</button>
+        <button class="preset-chip" type="button" data-skip-preset="85">85s</button>
+        <button class="preset-chip" type="button" data-skip-preset="90">90s</button>
+        <button class="preset-chip" type="button" data-skip-preset="120">120s</button>
+      </div>
+      <form class="skip-form" id="skip-form">
+        <input
+          id="input-skip-seconds"
+          class="skip-input"
+          type="text"
+          inputmode="text"
+          placeholder="90 hoặc 1:30"
+          aria-label="Thời gian Skip Intro (giây hoặc mm:ss)"
+          value="90"
+        >
+        <button id="btn-save-skip" class="btn-save-skip" type="submit">Lưu</button>
+      </form>
+    </section>
+
     <section class="card stats-card" aria-labelledby="stats-heading">
       <div class="stats-header">
         <h2 id="stats-heading" class="section-label">Thống kê đã chặn</h2>

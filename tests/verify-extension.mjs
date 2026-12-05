@@ -242,12 +242,17 @@ async function runBehavioralTests() {
   class Element extends MockEventTarget {
     constructor(tagName = "DIV") {
       super();
-      this.tagName = tagName;
+      this.tagName = String(tagName).toUpperCase();
       this._attrs = new Map();
       this.children = [];
+      this.parentElement = null;
       this.isConnected = true;
       this.style = {};
       this.textContent = "";
+      this.className = "";
+      this.hidden = false;
+      this.value = "";
+      this.isContentEditable = false;
     }
     setAttribute(k, v) {
       this._attrs.set(k, String(v));
@@ -258,14 +263,51 @@ async function runBehavioralTests() {
     removeAttribute(k) {
       this._attrs.delete(k);
     }
-    closest() {
+    appendChild(child) {
+      child.parentElement = this;
+      this.children.push(child);
+      return child;
+    }
+    remove() {
+      if (this.parentElement) {
+        this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
+        this.parentElement = null;
+      }
+      this.isConnected = false;
+    }
+    _matches(sel) {
+      if (sel.startsWith(".")) {
+        const cls = sel.slice(1);
+        return this.className.split(/\s+/).includes(cls);
+      }
+      if (sel === 'button[aria-label="Tua toi 10 giay"]') {
+        return this.tagName === "BUTTON" && this.getAttribute("aria-label") === "Tua toi 10 giay";
+      }
+      return this.tagName.toLowerCase() === sel.toLowerCase();
+    }
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur._matches(sel)) return cur;
+        cur = cur.parentElement;
+      }
       return null;
     }
     querySelector(sel) {
-      if (sel === "video") {
-        return this.children.find((c) => c instanceof HTMLVideoElement) || null;
+      for (const child of this.children) {
+        if (child._matches(sel)) return child;
+        const found = child.querySelector(sel);
+        if (found) return found;
       }
       return null;
+    }
+    querySelectorAll(sel) {
+      const out = [];
+      for (const child of this.children) {
+        if (child._matches(sel)) out.push(child);
+        out.push(...child.querySelectorAll(sel));
+      }
+      return out;
     }
   }
 
@@ -309,23 +351,42 @@ async function runBehavioralTests() {
   };
 
   let tvcContainer = null;
+  let mainVideo = null;
+  let playerLeftGroup = null;
   let observerCb = null;
   const statsLog = [];
+  const skipUpdates = [];
   const intervals = new Set();
 
   const documentElement = new HTMLElement("HTML");
   const document = {
     documentElement,
+    activeElement: null,
     _listeners: new Map(),
+    createElement(tag) {
+      return new HTMLElement(tag);
+    },
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, []);
       this._listeners.get(type).push(fn);
     },
+    dispatchEvent(event) {
+      const list = this._listeners.get(event.type) || [];
+      for (const fn of list) fn.call(this, event);
+      return true;
+    },
     querySelector(sel) {
       if (sel === '[aria-label="Tiếp tục xem trong tab mới"]') return tvcContainer;
+      if (playerLeftGroup) {
+        if (playerLeftGroup._matches(sel)) return playerLeftGroup;
+        const found = playerLeftGroup.querySelector(sel);
+        if (found) return found;
+      }
       return null;
     },
-    querySelectorAll() {
+    querySelectorAll(sel) {
+      if (sel === "video") return mainVideo ? [mainVideo] : [];
+      if (playerLeftGroup) return playerLeftGroup.querySelectorAll(sel);
       return [];
     },
   };
@@ -373,6 +434,9 @@ async function runBehavioralTests() {
 
   sandboxWindow.addEventListener("cpab:stat", (e) => {
     statsLog.push(e.detail);
+  });
+  sandboxWindow.addEventListener("cpab:update-skip-intro", (e) => {
+    skipUpdates.push(e.detail);
   });
 
   const injectedSrc = fs.readFileSync(path.join(ROOT, "content/injected-main.js"), "utf8");
@@ -447,6 +511,98 @@ async function runBehavioralTests() {
       const opened = sandboxWindow.open("https://tinyurl.com/2wrb84c7", "_blank");
       assert.equal(opened, null, "Ad redirect window.open must return null");
       assert.ok(statsLog.some((s) => s.category === "popups"), "popups stat must fire");
+    }
+
+    // Behavioral Test 5: Skip Intro control bar mount, click (+90s), inline edit (1:25 -> 85s), and S shortcut
+    {
+      playerLeftGroup = new HTMLElement("DIV");
+      const seekGroup = new HTMLElement("DIV");
+      const forwardBtn = new HTMLElement("BUTTON");
+      forwardBtn.setAttribute("aria-label", "Tua toi 10 giay");
+      seekGroup.appendChild(forwardBtn);
+      playerLeftGroup.appendChild(seekGroup);
+
+      mainVideo = new HTMLVideoElement();
+      mainVideo.duration = 1424;
+      mainVideo.currentTime = 10;
+
+      // Trigger scan via settings update (avoids waiting for rAF)
+      sandboxWindow.dispatchEvent(
+        new CustomEvent("cpab:settings-updated", {
+          detail: {
+            enabled: true,
+            blockMidroll: true,
+            blockTvc: true,
+            blockPopups: true,
+            blockBanners: true,
+            skipIntroEnabled: true,
+            skipIntroDefaultSeconds: 90,
+            skipIntroPerSeries: {},
+          },
+        })
+      );
+
+      const wrap = playerLeftGroup.querySelector(".cpab-skip-intro-wrap");
+      assert.ok(wrap, "Skip Intro control must mount inside player leftGroup");
+      const skipBtn = wrap.querySelector(".cpab-skip-btn");
+      assert.equal(skipBtn.textContent, "Skip +1:30");
+
+      // Click Skip button -> +90s (10 -> 100)
+      skipBtn.dispatchEvent({
+        type: "click",
+        preventDefault() {},
+        stopPropagation() {},
+      });
+      assert.equal(mainVideo.currentTime, 100, "Clicking Skip must advance +90s");
+
+      // Edit duration via inline form with mm:ss ("1:25" -> 85s)
+      const input = wrap.querySelector(".cpab-skip-input");
+      const form = wrap.querySelector(".cpab-skip-form");
+      input.value = "1:25";
+      form.dispatchEvent({
+        type: "submit",
+        preventDefault() {},
+        stopPropagation() {},
+      });
+
+      assert.equal(skipBtn.textContent, "Skip +1:25", "Button label must update to +1:25");
+      assert.ok(
+        skipUpdates.some(
+          (u) => u.slug === "naruto-shippuden" && u.seconds === 85 && u.setAsDefault === false
+        ),
+        "Must emit cpab:update-skip-intro for current series slug"
+      );
+
+      // Press 'S' shortcut -> +85s (100 -> 185)
+      let prevented = false;
+      document.dispatchEvent({
+        type: "keydown",
+        key: "s",
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        repeat: false,
+        target: documentElement,
+        preventDefault() {
+          prevented = true;
+        },
+      });
+      assert.equal(prevented, true, "S key should preventDefault when skipping");
+      assert.equal(mainVideo.currentTime, 185, "S shortcut must advance by per-series 85s");
+
+      // Pressing 'S' while focused in an <input> must NOT skip
+      const textInput = new HTMLElement("INPUT");
+      document.dispatchEvent({
+        type: "keydown",
+        key: "S",
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        repeat: false,
+        target: textInput,
+        preventDefault() {},
+      });
+      assert.equal(mainVideo.currentTime, 185, "S inside INPUT must not skip video");
     }
   } finally {
     for (const id of intervals) clearInterval(id);

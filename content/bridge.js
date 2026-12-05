@@ -9,6 +9,9 @@
     blockTvc: true,
     blockPopups: true,
     blockBanners: true,
+    skipIntroEnabled: true,
+    skipIntroDefaultSeconds: 90,
+    skipIntroPerSeries: {},
   };
 
   function applyDomAttributes(settings) {
@@ -19,6 +22,7 @@
     root.dataset.cpabTvc = String(Boolean(settings.blockTvc));
     root.dataset.cpabPopups = String(Boolean(settings.blockPopups));
     root.dataset.cpabBanners = String(Boolean(settings.blockBanners));
+    root.dataset.cpabSkipIntro = String(settings.skipIntroEnabled !== false);
   }
 
   function readCachedSettings() {
@@ -77,6 +81,25 @@
             category: detail.category,
             count: detail.count ?? 1,
             seconds: detail.seconds ?? 0,
+          },
+        });
+      } catch {
+        // Ignore if extension context was reloaded
+      }
+    })();
+  });
+
+  window.addEventListener("cpab:update-skip-intro", (event) => {
+    const detail = event?.detail;
+    if (!detail) return;
+    (async () => {
+      try {
+        await chrome.runtime.sendMessage({
+          type: "SET_SKIP_INTRO",
+          payload: {
+            slug: detail.slug || "",
+            seconds: detail.seconds,
+            setAsDefault: Boolean(detail.setAsDefault),
           },
         });
       } catch {

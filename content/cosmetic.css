@@ -38,3 +38,158 @@ html[data-cpab-enabled="true"][data-cpab-banners="true"]
   ) {
   display: none !important;
 }
+
+/* Skip Intro control bar button & inline duration popover */
+html[data-cpab-skip-intro="false"] .cpab-skip-intro-wrap {
+  display: none !important;
+}
+
+.cpab-skip-intro-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.cpab-skip-btn,
+.cpab-skip-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.cpab-skip-btn {
+  padding: 0 10px 0 12px;
+  border-radius: 999px 0 0 999px;
+  white-space: nowrap;
+}
+
+.cpab-skip-edit-btn {
+  padding: 0 9px 0 7px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0 999px 999px 0;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.cpab-skip-btn:hover {
+  color: #ffd166;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.cpab-skip-edit-btn:hover {
+  color: #10b981;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.cpab-skip-btn:focus-visible,
+.cpab-skip-edit-btn:focus-visible,
+.cpab-skip-preset:focus-visible,
+.cpab-skip-input:focus-visible,
+.cpab-skip-save:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.cpab-skip-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  z-index: 60;
+  min-width: 224px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cpab-skip-popover[hidden] {
+  display: none !important;
+}
+
+.cpab-skip-popover-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cpab-skip-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cpab-skip-preset {
+  padding: 5px 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(30, 41, 59, 0.85);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cpab-skip-preset[data-active="true"] {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+}
+
+.cpab-skip-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.cpab-skip-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(30, 41, 59, 0.9);
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.cpab-skip-save {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: none;
+  background: #10b981;
+  color: #052e16;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cpab-skip-save:hover {
+  background: #34d399;
+}

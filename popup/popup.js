@@ -4,6 +4,9 @@ const DEFAULT_SETTINGS = {
   blockTvc: true,
   blockPopups: true,
   blockBanners: true,
+  skipIntroEnabled: true,
+  skipIntroDefaultSeconds: 90,
+  skipIntroPerSeries: {},
 };
 
 const els = {
@@ -13,6 +16,12 @@ const els = {
   toggleTvc: document.getElementById("toggle-tvc"),
   togglePopups: document.getElementById("toggle-popups"),
   toggleBanners: document.getElementById("toggle-banners"),
+  toggleSkipIntro: document.getElementById("toggle-skip-intro"),
+  skipContext: document.getElementById("skip-context"),
+  skipForm: document.getElementById("skip-form"),
+  inputSkipSeconds: document.getElementById("input-skip-seconds"),
+  btnSaveSkip: document.getElementById("btn-save-skip"),
+  presetChips: Array.from(document.querySelectorAll("[data-skip-preset]")),
   primaryDomain: document.getElementById("primary-domain"),
   syncMeta: document.getElementById("sync-meta"),
   btnSyncDomain: document.getElementById("btn-sync-domain"),
@@ -27,6 +36,25 @@ const els = {
 };
 
 let currentTabInfo = null;
+
+function clampSkipSeconds(value, fallback = 90) {
+  const num = Math.round(Number(value));
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(600, Math.max(5, num));
+}
+
+function parseSkipSeconds(raw) {
+  if (typeof raw === "number") return clampSkipSeconds(raw);
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim().toLowerCase().replace(/s$/, "");
+  if (!trimmed) return null;
+  const mmss = /^(\d{1,2}):([0-5]?\d)$/.exec(trimmed);
+  if (mmss) {
+    return clampSkipSeconds(Number(mmss[1]) * 60 + Number(mmss[2]));
+  }
+  if (!/^\d+$/.test(trimmed)) return null;
+  return clampSkipSeconds(Number(trimmed));
+}
 
 function formatSavedSeconds(totalSeconds) {
   const sec = Math.max(0, Math.round(Number(totalSeconds) || 0));
@@ -45,6 +73,7 @@ function renderState(state, tabCount = 0) {
   els.toggleTvc.checked = Boolean(settings.blockTvc);
   els.togglePopups.checked = Boolean(settings.blockPopups);
   els.toggleBanners.checked = Boolean(settings.blockBanners);
+  els.toggleSkipIntro.checked = settings.skipIntroEnabled !== false;
 
   const subToggles = [
     els.toggleMidroll,
@@ -67,6 +96,29 @@ function renderState(state, tabCount = 0) {
     domainsList.length > 0
       ? `Đang bảo vệ: ${domainsList.join(", ")}`
       : "Chưa có tên miền nào";
+
+  const slug = currentTabInfo?.movieSlug || "";
+  const perSeries = settings.skipIntroPerSeries || {};
+  const activeSkipSec =
+    slug && slug in perSeries
+      ? clampSkipSeconds(perSeries[slug], 90)
+      : clampSkipSeconds(settings.skipIntroDefaultSeconds, 90);
+
+  els.skipContext.textContent = slug
+    ? `Đang chỉnh riêng cho: ${slug}`
+    : "Mặc định cho mọi phim";
+
+  if (document.activeElement !== els.inputSkipSeconds) {
+    els.inputSkipSeconds.value = String(activeSkipSec);
+  }
+  const skipEnabled = settings.skipIntroEnabled !== false;
+  els.inputSkipSeconds.disabled = !skipEnabled;
+  els.btnSaveSkip.disabled = !skipEnabled;
+  for (const chip of els.presetChips) {
+    const val = Number(chip.getAttribute("data-skip-preset"));
+    chip.dataset.active = String(val === activeSkipSec);
+    chip.disabled = !skipEnabled;
+  }
 
   els.statMidroll.textContent = String(stats.midrollCount || 0);
   els.statSavedTime.textContent = formatSavedSeconds(stats.midrollSeconds || 0);
@@ -101,9 +153,11 @@ async function loadInitialState() {
   if (tab?.url && /^https?:\/\//i.test(tab.url)) {
     try {
       const parsed = new URL(tab.url);
+      const slugMatch = /^\/(?:xem|phim)\/([^/?#]+)/i.exec(parsed.pathname || "");
       currentTabInfo = {
         id: tab.id,
         hostname: parsed.hostname.replace(/^www\./i, "").toLowerCase(),
+        movieSlug: slugMatch ? decodeURIComponent(slugMatch[1]) : "",
       };
     } catch {
       currentTabInfo = null;
@@ -125,15 +179,34 @@ async function loadInitialState() {
 }
 
 async function saveSettingsFromInputs() {
+  const stored = await chrome.storage.local.get("settings");
+  const prev = { ...DEFAULT_SETTINGS, ...(stored?.settings || {}) };
   const settings = {
+    ...prev,
     enabled: els.toggleEnabled.checked,
     blockMidroll: els.toggleMidroll.checked,
     blockTvc: els.toggleTvc.checked,
     blockPopups: els.togglePopups.checked,
     blockBanners: els.toggleBanners.checked,
+    skipIntroEnabled: els.toggleSkipIntro.checked,
   };
   await chrome.storage.local.set({ settings });
   const state = await chrome.runtime.sendMessage({ type: "GET_SETTINGS" });
+  if (state?.ok) {
+    renderState(state);
+  }
+}
+
+async function saveSkipDuration(seconds) {
+  const slug = currentTabInfo?.movieSlug || "";
+  const state = await chrome.runtime.sendMessage({
+    type: "SET_SKIP_INTRO",
+    payload: {
+      slug,
+      seconds,
+      setAsDefault: !slug,
+    },
+  });
   if (state?.ok) {
     renderState(state);
   }
@@ -146,12 +219,30 @@ function attachListeners() {
     els.toggleTvc,
     els.togglePopups,
     els.toggleBanners,
+    els.toggleSkipIntro,
   ];
   for (const toggle of toggles) {
     toggle.addEventListener("change", async () => {
       await saveSettingsFromInputs();
     });
   }
+
+  for (const chip of els.presetChips) {
+    chip.addEventListener("click", async () => {
+      const val = Number(chip.getAttribute("data-skip-preset"));
+      if (Number.isFinite(val)) {
+        await saveSkipDuration(val);
+      }
+    });
+  }
+
+  els.skipForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const parsed = parseSkipSeconds(els.inputSkipSeconds.value);
+    if (parsed !== null) {
+      await saveSkipDuration(parsed);
+    }
+  });
 
   els.btnSyncDomain.addEventListener("click", async () => {
     els.btnSyncDomain.disabled = true;
