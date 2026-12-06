@@ -375,8 +375,12 @@ async function checkLatestRelease() {
     if (!latestVersion) {
       return { ok: false, currentVersion, error: "Không đọc được phiên bản mới." };
     }
+    const isFirefoxBuild = Boolean(chrome.runtime.getManifest()?.browser_specific_settings?.gecko);
     const zipAsset = Array.isArray(data.assets)
-      ? data.assets.find((a) => String(a?.name || "").endsWith(".zip"))
+      ? data.assets.find((a) => {
+          const name = String(a?.name || "");
+          return name.endsWith(".zip") && name.includes("firefox") === isFirefoxBuild;
+        })
       : null;
     const releaseUrl = data.html_url || "https://github.com/Vudinhphuc26/chophim-adblock/releases";
     const downloadUrl = zipAsset?.browser_download_url || releaseUrl;

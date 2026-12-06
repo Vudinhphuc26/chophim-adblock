@@ -35,6 +35,13 @@ git clone https://github.com/Vudinhphuc26/chophim-adblock.git
 ```
 Sau đó mở `chrome://extensions` -> bật **Developer mode** -> **Load unpacked** -> chọn thư mục `chophim-adblock`.
 
+## Cài đặt trên Firefox (128 trở lên, kể cả Firefox Android)
+
+1. Tạo gói Firefox từ mã nguồn: `node tools/build-firefox.mjs` (ra `dist/chophim-adblock-firefox-v<phiên bản>.zip` và thư mục `dist/firefox`).
+2. Cài tạm thời: mở `about:debugging#/runtime/this-firefox` -> **Load Temporary Add-on...** -> chọn `dist/firefox/manifest.json` (mất khi tắt Firefox).
+3. Cài vĩnh viễn: Firefox bản chính thức chỉ nhận add-on đã ký. Hãy dùng Firefox Developer Edition / Nightly (đặt `xpinstall.signatures.required` = `false` trong `about:config`) rồi cài file `.zip`, hoặc gửi lên addons.mozilla.org để ký.
+4. Sau khi cài, vào `about:addons` -> **Chợ Phim AdBlock** -> **Permissions** và cho phép truy cập mọi trang web (Firefox không tự cấp quyền host).
+
 ## Kiểm thử mã nguồn
 
 ```bash
