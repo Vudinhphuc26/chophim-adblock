@@ -218,6 +218,14 @@ assert.ok(!/^\s*\*\s*\{/m.test(popupCss), "popup.css must not use global * reset
   const out = stripHlsAds(raw, "https://s4.phim1280.tv/20240903/kyW8tnvO/2000kb/hls/index.m3u8");
   assert.equal(out.removedBlocks, 0, "Legitimate same-origin convertv7 block must NOT be stripped");
   assert.equal(out.text, raw);
+
+  // Test 4b: Sibling CDN subdomain (s5.phim1280.tv vs s4.phim1280.tv) must NOT be treated as foreign ad host
+  const siblingRaw = raw.replace(
+    /\/20240903\/kyW8tnvO\/2000kb\/hls\/convertv7\/mid_/g,
+    "https://s5.phim1280.tv/20240903/kyW8tnvO/2000kb/hls/convertv7/mid_"
+  );
+  const siblingOut = stripHlsAds(siblingRaw, "https://s4.phim1280.tv/20240903/kyW8tnvO/2000kb/hls/index.m3u8");
+  assert.equal(siblingOut.removedBlocks, 0, "Sibling CDN subdomain must NOT be stripped");
 }
 
 // 4. Behavioral Runtime Simulations for content/injected-main.js

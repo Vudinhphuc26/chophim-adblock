@@ -53,6 +53,17 @@
     return "";
   }
 
+  function getRootHost(origin) {
+    if (!origin) return "";
+    try {
+      const host = new URL(origin).hostname.toLowerCase();
+      const parts = host.split(".");
+      return parts.length >= 2 ? parts.slice(-2).join(".") : host;
+    } catch {
+      return "";
+    }
+  }
+
   function parseSegments(lines, playlistUrl) {
     const segments = [];
     let currentKeyMethod = "NONE";
@@ -150,7 +161,10 @@
 
       if (KK_AD_URI_RE.test(trimmed)) hasKkAdUri = true;
       if (!EXPLICIT_AD_TOKEN_RE.test(trimmed)) allExplicitAdToken = false;
-      if (!meta.dominantOrigin || getSegmentOrigin(trimmed, playlistUrl) === meta.dominantOrigin) {
+      if (
+        !meta.dominantOrigin ||
+        getRootHost(getSegmentOrigin(trimmed, playlistUrl)) === getRootHost(meta.dominantOrigin)
+      ) {
         allForeignOrigin = false;
       }
     }
