@@ -2,7 +2,8 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>Chợ Phim AdBlock</title>
   <link rel="stylesheet" href="popup.css">
 </head>
@@ -13,7 +14,7 @@
         <img class="brand-icon" src="../icons/icon-48.png" width="28" height="28" alt="">
         <div>
           <h1 class="brand-title">Chợ Phim AdBlock</h1>
-          <p class="brand-subtitle" id="status-subtitle">Đang bảo vệ mượt mà</p>
+          <p class="brand-subtitle" id="status-subtitle">Đang bảo vệ</p>
         </div>
       </div>
       <label class="master-switch" aria-label="Bật hoặc tắt Chợ Phim AdBlock">
@@ -21,71 +22,22 @@
       </label>
     </header>
 
-    <section class="card domain-card" aria-labelledby="domain-heading">
-      <div class="domain-row">
-        <div>
-          <h2 id="domain-heading" class="section-label">Tên miền đồng bộ</h2>
-          <p class="domain-value" id="primary-domain">chophim.fit</p>
-        </div>
-        <button
-          id="btn-sync-domain"
-          class="icon-btn"
-          type="button"
-          title="Đồng bộ tên miền mới từ u.gy/chophim"
-          aria-label="Đồng bộ tên miền từ u.gy/chophim"
-        >
-          ↻
-        </button>
-      </div>
-      <p class="domain-meta" id="sync-meta">Đã bật cho chophim.fit, chophim.app, chophim.fun</p>
-      <div class="domain-actions">
-        <button id="btn-open-chophim" class="btn-primary" type="button">
-          Mở Chợ Phim (u.gy/chophim)
-        </button>
-        <button id="btn-add-current-domain" class="btn-secondary" type="button" hidden>
-          Kích hoạt cho trang hiện tại
-        </button>
-      </div>
-    </section>
-
-    <section class="card layers-card" aria-labelledby="layers-heading">
-      <h2 id="layers-heading" class="section-label">Lớp chặn quảng cáo</h2>
-      <ul class="layer-list">
-        <li class="layer-item">
-          <label class="layer-label" for="toggle-midroll">
-            <span class="layer-title">Quảng cáo xanh giữa phim (.m3u8)</span>
-            <span class="layer-desc">Cắt luồng trực tiếp + tua dự phòng</span>
-          </label>
-          <input id="toggle-midroll" type="checkbox" role="switch" checked>
-        </li>
-        <li class="layer-item">
-          <label class="layer-label" for="toggle-tvc">
-            <span class="layer-title">Video TVC đầu phim</span>
-            <span class="layer-desc">Bỏ qua tức thì không chờ 3 giây</span>
-          </label>
-          <input id="toggle-tvc" type="checkbox" role="switch" checked>
-        </li>
-        <li class="layer-item">
-          <label class="layer-label" for="toggle-popups">
-            <span class="layer-title">Popup &amp; Nhảy tab ngầm</span>
-            <span class="layer-desc">Chặn popunder và 3 lớp popup</span>
-          </label>
-          <input id="toggle-popups" type="checkbox" role="switch" checked>
-        </li>
-        <li class="layer-item">
-          <label class="layer-label" for="toggle-banners">
-            <span class="layer-title">Banner &amp; Script quảng cáo</span>
-            <span class="layer-desc">Ẩn toàn bộ banner và script bên thứ 3</span>
-          </label>
-          <input id="toggle-banners" type="checkbox" role="switch" checked>
-        </li>
-      </ul>
-    </section>
+    <div class="quick-actions">
+      <button id="btn-open-chophim" class="btn-primary" type="button">
+        Mở Chợ Phim
+      </button>
+      <button id="btn-add-current-domain" class="btn-secondary" type="button" hidden>
+        Kích hoạt cho trang hiện tại
+      </button>
+    </div>
 
     <section class="card skip-card" aria-labelledby="skip-heading">
       <div class="skip-header">
-        <div>
-          <h2 id="skip-heading" class="section-label">Skip Intro (Phím S)</h2>
+        <div class="skip-title-wrap">
+          <div class="skip-heading-row">
+            <h2 id="skip-heading" class="section-label">Skip Intro</h2>
+            <kbd class="kbd-pill" title="Phím tắt trên trình phát">S</kbd>
+          </div>
           <p class="skip-context" id="skip-context">Mặc định cho mọi phim</p>
         </div>
         <input
@@ -118,45 +70,103 @@
 
     <section class="card stats-card" aria-labelledby="stats-heading">
       <div class="stats-header">
-        <h2 id="stats-heading" class="section-label">Thống kê đã chặn</h2>
+        <h2 id="stats-heading" class="section-label">Đã chặn</h2>
         <button id="btn-reset-stats" class="text-btn" type="button">Đặt lại</button>
       </div>
       <div class="stats-grid">
         <div class="stat-box">
           <span class="stat-value" id="stat-midroll">0</span>
-          <span class="stat-name">Đoạn QC giữa phim</span>
+          <span class="stat-name">QC giữa</span>
           <span class="stat-sub" id="stat-saved-time">Tiết kiệm 0s</span>
         </div>
         <div class="stat-box">
           <span class="stat-value" id="stat-tvc">0</span>
-          <span class="stat-name">TVC đầu phim</span>
+          <span class="stat-name">TVC</span>
           <span class="stat-sub" id="stat-tab-count">Tab này: 0</span>
         </div>
         <div class="stat-box">
           <span class="stat-value" id="stat-other">0</span>
           <span class="stat-name">Popup &amp; Banner</span>
-          <span class="stat-sub">Đã dọn sạch</span>
+          <span class="stat-sub">Đã ẩn</span>
         </div>
       </div>
     </section>
 
-    <section class="card update-card" aria-labelledby="update-heading">
-      <div class="update-row">
-        <div>
-          <h2 id="update-heading" class="section-label">Phiên bản</h2>
-          <p class="version-value" id="current-version">v1.1.3</p>
-        </div>
-        <button id="btn-check-update" class="btn-secondary btn-check-update" type="button">
-          Kiểm tra cập nhật
-        </button>
+    <details class="card advanced-panel">
+      <summary class="advanced-summary">
+        <span class="advanced-summary-title">Tùy chỉnh &amp; Hệ thống</span>
+        <span class="advanced-summary-meta">
+          <span class="version-pill" id="current-version">v1.2.0</span>
+          <span class="chevron" aria-hidden="true"></span>
+        </span>
+      </summary>
+
+      <div class="advanced-body">
+        <section class="adv-section" aria-labelledby="layers-heading">
+          <h2 id="layers-heading" class="section-label">Lớp chặn quảng cáo</h2>
+          <ul class="layer-list">
+            <li class="layer-item">
+              <label class="layer-label" for="toggle-midroll">
+                <span class="layer-title">Quảng cáo xanh giữa phim</span>
+              </label>
+              <input id="toggle-midroll" type="checkbox" role="switch" checked>
+            </li>
+            <li class="layer-item">
+              <label class="layer-label" for="toggle-tvc">
+                <span class="layer-title">Video TVC đầu phim</span>
+              </label>
+              <input id="toggle-tvc" type="checkbox" role="switch" checked>
+            </li>
+            <li class="layer-item">
+              <label class="layer-label" for="toggle-popups">
+                <span class="layer-title">Popup &amp; Nhảy tab ngầm</span>
+              </label>
+              <input id="toggle-popups" type="checkbox" role="switch" checked>
+            </li>
+            <li class="layer-item">
+              <label class="layer-label" for="toggle-banners">
+                <span class="layer-title">Banner &amp; Script quảng cáo</span>
+              </label>
+              <input id="toggle-banners" type="checkbox" role="switch" checked>
+            </li>
+          </ul>
+        </section>
+
+        <section class="adv-section" aria-labelledby="domain-heading">
+          <div class="domain-row">
+            <div>
+              <h2 id="domain-heading" class="section-label">Tên miền đồng bộ</h2>
+              <p class="domain-value" id="primary-domain">chophim.fit</p>
+            </div>
+            <button
+              id="btn-sync-domain"
+              class="icon-btn"
+              type="button"
+              title="Đồng bộ tên miền mới từ u.gy/chophim"
+              aria-label="Đồng bộ tên miền từ u.gy/chophim"
+            >
+              ↻
+            </button>
+          </div>
+          <p class="domain-meta" id="sync-meta">Đã bật cho chophim.fit, chophim.app, chophim.fun</p>
+        </section>
+
+        <section class="adv-section" aria-labelledby="update-heading">
+          <div class="update-row">
+            <h2 id="update-heading" class="section-label">Cập nhật</h2>
+            <button id="btn-check-update" class="btn-secondary btn-check-update" type="button">
+              Kiểm tra cập nhật
+            </button>
+          </div>
+          <div id="update-result" class="update-result" hidden>
+            <p id="update-status" class="update-status"></p>
+            <button id="btn-download-update" class="btn-primary" type="button" hidden>
+              Tải bản mới (.zip)
+            </button>
+          </div>
+        </section>
       </div>
-      <div id="update-result" class="update-result" hidden>
-        <p id="update-status" class="update-status"></p>
-        <button id="btn-download-update" class="btn-primary" type="button" hidden>
-          Tải bản mới (.zip)
-        </button>
-      </div>
-    </section>
+    </details>
   </main>
 
   <script type="module" src="popup.js"></script>

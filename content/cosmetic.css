@@ -50,16 +50,19 @@ html[data-cpab-skip-intro="false"] .cpab-skip-intro-wrap {
   align-items: center;
   height: 30px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(8px);
-  color: #ffffff;
+  background: rgba(15, 17, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f3f4f6;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1;
   user-select: none;
   flex-shrink: 0;
+}
+
+.cpab-skip-intro-wrap:has(.cpab-skip-popover:not([hidden])) {
+  z-index: 2147483647 !important;
 }
 
 .cpab-skip-btn,
@@ -84,20 +87,20 @@ html[data-cpab-skip-intro="false"] .cpab-skip-intro-wrap {
 
 .cpab-skip-edit-btn {
   padding: 0 9px 0 7px;
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 0 999px 999px 0;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(243, 244, 246, 0.75);
 }
 
 .cpab-skip-btn:hover {
-  color: #ffd166;
-  background: rgba(255, 255, 255, 0.08);
+  color: #f5c451;
+  background: rgba(245, 196, 81, 0.1);
 }
 
 .cpab-skip-edit-btn:hover {
-  color: #10b981;
-  background: rgba(255, 255, 255, 0.08);
+  color: #f5c451;
+  background: rgba(245, 196, 81, 0.1);
 }
 
 .cpab-skip-btn:focus-visible,
@@ -105,22 +108,25 @@ html[data-cpab-skip-intro="false"] .cpab-skip-intro-wrap {
 .cpab-skip-preset:focus-visible,
 .cpab-skip-input:focus-visible,
 .cpab-skip-save:focus-visible {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid #ffd875;
   outline-offset: 2px;
 }
 
 .cpab-skip-popover {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 0;
-  z-index: 60;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  bottom: 64px;
+  left: 16px;
+  z-index: 2147483647 !important;
   min-width: 224px;
+  max-width: calc(100vw - 24px);
   padding: 10px;
   border-radius: 10px;
-  background: rgba(15, 23, 42, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-  color: #f8fafc;
+  background: rgba(20, 23, 34, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  color: #f3f4f6;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -131,11 +137,11 @@ html[data-cpab-skip-intro="false"] .cpab-skip-intro-wrap {
 }
 
 .cpab-skip-popover-title {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  color: #94a3b8;
+  color: #8e95a9;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .cpab-skip-presets {
@@ -147,18 +153,18 @@ html[data-cpab-skip-intro="false"] .cpab-skip-intro-wrap {
 .cpab-skip-preset {
   padding: 5px 4px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(30, 41, 59, 0.85);
-  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(32, 36, 51, 0.9);
+  color: #f3f4f6;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .cpab-skip-preset[data-active="true"] {
-  border-color: #10b981;
-  background: rgba(16, 185, 129, 0.22);
-  color: #34d399;
+  border-color: #f5c451;
+  background: rgba(245, 196, 81, 0.16);
+  color: #ffd875;
 }
 
 .cpab-skip-form {
@@ -172,9 +178,9 @@ html[data-cpab-skip-intro="false"] .cpab-skip-intro-wrap {
   min-width: 0;
   padding: 5px 8px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(30, 41, 59, 0.9);
-  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(32, 36, 51, 0.95);
+  color: #f3f4f6;
   font-size: 12px;
 }
 
@@ -182,8 +188,8 @@ html[data-cpab-skip-intro="false"] .cpab-skip-intro-wrap {
   padding: 5px 10px;
   border-radius: 6px;
   border: none;
-  background: #10b981;
-  color: #052e16;
+  background: #f5c451;
+  color: #14120a;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -191,5 +197,32 @@ html[data-cpab-skip-intro="false"] .cpab-skip-intro-wrap {
 }
 
 .cpab-skip-save:hover {
-  background: #34d399;
+  background: #ffd875;
+}
+
+@media (max-width: 640px) {
+  .cpab-skip-intro-wrap {
+    height: 24px;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .cpab-skip-edit-btn,
+  .cpab-skip-popover {
+    display: none !important;
+  }
+
+  .cpab-skip-btn {
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 0;
+    line-height: 1;
+  }
+
+  .cpab-skip-btn::after {
+    content: attr(data-short-label);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
 }

@@ -92,8 +92,8 @@ function renderState(state, tabCount = 0) {
   }
 
   els.subtitle.textContent = settings.enabled
-    ? "Đang bảo vệ mượt mà"
-    : "Đã tạm tắt chặn quảng cáo";
+    ? "Đang bảo vệ"
+    : "Đã tạm tắt";
   els.subtitle.dataset.paused = String(!settings.enabled);
 
   els.primaryDomain.textContent = state.primaryDomain || "chophim.fit";

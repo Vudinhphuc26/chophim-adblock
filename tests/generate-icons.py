@@ -15,16 +15,16 @@ def draw_icon(size: int) -> Image.Image:
 
     pad = max(2, s // 16)
     radius = s // 4
-    # Dark slate rounded background
+    # Dark charcoal rounded background (Chợ Phim palette)
     draw.rounded_rectangle(
         [pad, pad, s - pad, s - pad],
         radius=radius,
-        fill=(15, 23, 42, 255),
-        outline=(16, 185, 129, 255),
+        fill=(15, 17, 26, 255),
+        outline=(245, 196, 81, 255),
         width=max(2, s // 24),
     )
 
-    # Shield body inside
+    # Shield body inside (warm gold)
     cx, cy = s / 2, s / 2
     sw = s * 0.46
     sh = s * 0.52
@@ -36,9 +36,9 @@ def draw_icon(size: int) -> Image.Image:
         (cx - sw * 0.44, cy + sh * 0.16),
         (cx - sw * 0.52, cy - sh * 0.28),
     ]
-    draw.polygon(shield_pts, fill=(16, 185, 129, 255))
+    draw.polygon(shield_pts, fill=(245, 196, 81, 255))
 
-    # Play triangle cutout (dark slate)
+    # Play triangle cutout (dark charcoal)
     pw = s * 0.16
     ph = s * 0.20
     play_pts = [
@@ -46,13 +46,13 @@ def draw_icon(size: int) -> Image.Image:
         (cx + pw * 0.72, cy),
         (cx - pw * 0.45, cy + ph * 0.55),
     ]
-    draw.polygon(play_pts, fill=(15, 23, 42, 255))
+    draw.polygon(play_pts, fill=(15, 17, 26, 255))
 
     # Subtle diagonal block slash accent across corner
     slash_w = max(2, s // 14)
     draw.line(
         [(cx - sw * 0.52, cy + sh * 0.42), (cx + sw * 0.52, cy - sh * 0.42)],
-        fill=(248, 250, 252, 235),
+        fill=(255, 251, 235, 240),
         width=slash_w,
     )
 

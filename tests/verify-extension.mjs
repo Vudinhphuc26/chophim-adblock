@@ -598,6 +598,7 @@ async function runBehavioralTests() {
       );
       const skipBtn = wrap.querySelector(".cpab-skip-btn");
       assert.equal(skipBtn.textContent, "Skip +1:30");
+      assert.equal(skipBtn.getAttribute("data-short-label"), "+1:30");
 
       // Spy on skipBtn.textContent writes to confirm 0 redundant TextNode thrashing on identical updates
       let textWrites = 0;
@@ -645,6 +646,7 @@ async function runBehavioralTests() {
       });
 
       assert.equal(skipBtn.textContent, "Skip +1:25", "Button label must update to +1:25");
+      assert.equal(skipBtn.getAttribute("data-short-label"), "+1:25", "Short label must update to +1:25");
       assert.ok(
         skipUpdates.some(
           (u) => u.slug === "naruto-shippuden" && u.seconds === 85 && u.setAsDefault === false

@@ -652,9 +652,26 @@
     return true;
   }
 
+  function positionSkipPopover(wrap, popover) {
+    if (!wrap || !popover || typeof wrap.getBoundingClientRect !== "function") return;
+    const rect = wrap.getBoundingClientRect();
+    const left = Math.min(
+      Math.max(12, rect.left),
+      Math.max(12, window.innerWidth - 236)
+    );
+    const bottom = Math.max(12, window.innerHeight - rect.top + 10);
+    popover.style.left = `${Math.round(left)}px`;
+    popover.style.bottom = `${Math.round(bottom)}px`;
+  }
+
   function closeSkipPopover() {
     const popover = document.querySelector(".cpab-skip-popover");
     if (popover instanceof HTMLElement) {
+      if (typeof popover.hidePopover === "function") {
+        try {
+          popover.hidePopover();
+        } catch {}
+      }
       popover.hidden = true;
     }
   }
@@ -664,6 +681,7 @@
     if (!wrap) return;
     const activeSec = getActiveSkipSeconds();
     const label = formatSkipLabel(activeSec);
+    const shortLabel = `+${label}`;
     const nextText = `Skip +${label}`;
     const nextTitle = `Bỏ qua Intro +${label} (Phím S)`;
     const nextAria = `Bỏ qua Intro +${label}`;
@@ -671,6 +689,9 @@
     const skipBtn = wrap.querySelector(".cpab-skip-btn");
     if (skipBtn) {
       if (skipBtn.textContent !== nextText) skipBtn.textContent = nextText;
+      if (skipBtn.getAttribute("data-short-label") !== shortLabel) {
+        skipBtn.setAttribute("data-short-label", shortLabel);
+      }
       if (skipBtn.getAttribute("title") !== nextTitle) skipBtn.setAttribute("title", nextTitle);
       if (skipBtn.getAttribute("aria-label") !== nextAria) skipBtn.setAttribute("aria-label", nextAria);
     }
@@ -710,6 +731,9 @@
 
     const popover = document.createElement("div");
     popover.className = "cpab-skip-popover";
+    if (typeof popover.showPopover === "function") {
+      popover.setAttribute("popover", "manual");
+    }
     popover.hidden = true;
 
     const title = document.createElement("div");
@@ -728,7 +752,7 @@
         e.preventDefault();
         e.stopPropagation();
         persistSkipIntroSeconds(sec);
-        popover.hidden = true;
+        closeSkipPopover();
       });
       presetsRow.appendChild(pBtn);
     }
@@ -780,11 +804,19 @@
       e.preventDefault();
       e.stopPropagation();
       const willOpen = popover.hidden;
-      popover.hidden = !willOpen;
       if (willOpen) {
+        popover.hidden = false;
+        positionSkipPopover(wrap, popover);
+        if (typeof popover.showPopover === "function") {
+          try {
+            popover.showPopover();
+          } catch {}
+        }
         input.value = String(getActiveSkipSeconds());
         input.focus?.();
         input.select?.();
+      } else {
+        closeSkipPopover();
       }
     });
 
@@ -794,7 +826,7 @@
       const parsed = parseSkipSeconds(input.value);
       if (parsed !== null) {
         persistSkipIntroSeconds(parsed);
-        popover.hidden = true;
+        closeSkipPopover();
       }
     });
 
