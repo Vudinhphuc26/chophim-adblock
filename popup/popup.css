@@ -466,6 +466,53 @@
   .skip-card:has(#toggle-skip-intro:not(:checked)) .skip-form {
     opacity: 0.48;
   }
+
+  .update-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .update-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .version-value {
+    font-size: 13px;
+    font-weight: 700;
+    margin-block-start: 2px;
+  }
+
+  .btn-check-update {
+    inline-size: auto;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+
+  .update-result {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-block-start: 6px;
+    border-block-start: 1px solid var(--border-color);
+  }
+
+  .update-result[hidden] {
+    display: none;
+  }
+
+  .update-status {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .update-status[data-has-update="true"] {
+    color: var(--accent);
+    font-weight: 600;
+  }
 }
 
 @keyframes cpab-spin {

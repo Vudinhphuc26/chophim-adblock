@@ -198,6 +198,28 @@ assert.ok(!/^\s*\*\s*\{/m.test(popupCss), "popup.css must not use global * reset
   assert.equal(out.text, raw);
 }
 
+// Test 4: Mixed same-origin directories (hls/*.ts + hls/convertv7/*.ts with discontinuity) must NOT be stripped
+{
+  const lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:6"];
+  for (let i = 0; i < 31; i++) {
+    lines.push("#EXTINF:3.000,", `/20240903/kyW8tnvO/2000kb/hls/main_${i}.ts`);
+  }
+  lines.push("#EXT-X-DISCONTINUITY");
+  for (let i = 0; i < 15; i++) {
+    lines.push("#EXTINF:3.000,", `/20240903/kyW8tnvO/2000kb/hls/convertv7/mid_${i}.ts`);
+  }
+  lines.push("#EXT-X-DISCONTINUITY");
+  for (let i = 31; i < 120; i++) {
+    lines.push("#EXTINF:3.000,", `/20240903/kyW8tnvO/2000kb/hls/main_${i}.ts`);
+  }
+  lines.push("#EXT-X-ENDLIST");
+
+  const raw = lines.join("\n");
+  const out = stripHlsAds(raw, "https://s4.phim1280.tv/20240903/kyW8tnvO/2000kb/hls/index.m3u8");
+  assert.equal(out.removedBlocks, 0, "Legitimate same-origin convertv7 block must NOT be stripped");
+  assert.equal(out.text, raw);
+}
+
 // 4. Behavioral Runtime Simulations for content/injected-main.js
 async function runBehavioralTests() {
   const kkPlaylistLines = [

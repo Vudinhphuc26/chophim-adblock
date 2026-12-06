@@ -139,6 +139,24 @@
         </div>
       </div>
     </section>
+
+    <section class="card update-card" aria-labelledby="update-heading">
+      <div class="update-row">
+        <div>
+          <h2 id="update-heading" class="section-label">Phiên bản</h2>
+          <p class="version-value" id="current-version">v1.1.2</p>
+        </div>
+        <button id="btn-check-update" class="btn-secondary btn-check-update" type="button">
+          Kiểm tra cập nhật
+        </button>
+      </div>
+      <div id="update-result" class="update-result" hidden>
+        <p id="update-status" class="update-status"></p>
+        <button id="btn-download-update" class="btn-primary" type="button" hidden>
+          Tải bản mới (.zip)
+        </button>
+      </div>
+    </section>
   </main>
 
   <script type="module" src="popup.js"></script>

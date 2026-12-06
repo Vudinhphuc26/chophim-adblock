@@ -37,22 +37,20 @@
   const KK_AD_URI_RE = /(?:^|https?:\/\/[^/]+)\/v\d+\//i;
   const EXPLICIT_AD_TOKEN_RE = /\/(?:adjump|ad_ts|ads_hls|qc_hls|preroll|midroll)\//i;
 
-  function getDirPrefix(uri, playlistUrl = "") {
+  function getSegmentOrigin(uri, playlistUrl = "") {
     const trimmed = uri.trim();
     if (!trimmed) return "";
     try {
       if (playlistUrl && /^https?:\/\//i.test(playlistUrl)) {
-        const resolved = new URL(trimmed, playlistUrl);
-        const pathname = resolved.pathname;
-        const slashIdx = pathname.lastIndexOf("/");
-        return resolved.origin + (slashIdx >= 0 ? pathname.slice(0, slashIdx + 1) : "/");
+        return new URL(trimmed, playlistUrl).origin;
+      }
+      if (/^https?:\/\//i.test(trimmed)) {
+        return new URL(trimmed).origin;
       }
     } catch {
       // Fallback below
     }
-    const noQuery = trimmed.split("?")[0].split("#")[0];
-    const slashIdx = noQuery.lastIndexOf("/");
-    return slashIdx >= 0 ? noQuery.slice(0, slashIdx + 1) : "./";
+    return "";
   }
 
   function parseSegments(lines, playlistUrl) {
@@ -61,7 +59,7 @@
     let pendingDuration = 0;
     let totalDuration = 0;
     let encryptedDuration = 0;
-    const dirCounts = new Map();
+    const originCounts = new Map();
 
     for (let i = 0; i < lines.length; i++) {
       const trimmed = lines[i].trim();
@@ -77,25 +75,25 @@
 
       const dur = pendingDuration;
       pendingDuration = 0;
-      const dir = getDirPrefix(trimmed, playlistUrl);
-      segments.push({ lineIndex: i, uri: trimmed, duration: dur, keyMethod: currentKeyMethod, dir });
+      const segOrigin = getSegmentOrigin(trimmed, playlistUrl);
+      segments.push({ lineIndex: i, uri: trimmed, duration: dur, keyMethod: currentKeyMethod, origin: segOrigin });
       totalDuration += dur;
       if (currentKeyMethod !== "NONE") encryptedDuration += dur;
-      dirCounts.set(dir, (dirCounts.get(dir) || 0) + 1);
+      if (segOrigin) originCounts.set(segOrigin, (originCounts.get(segOrigin) || 0) + 1);
     }
 
-    let dominantDir = null;
+    let dominantOrigin = null;
     if (segments.length >= 20) {
-      let topDir = null;
+      let topOrigin = null;
       let topCount = 0;
-      for (const [dir, count] of dirCounts.entries()) {
+      for (const [orig, count] of originCounts.entries()) {
         if (count > topCount) {
-          topDir = dir;
+          topOrigin = orig;
           topCount = count;
         }
       }
-      if (topDir && topCount / segments.length >= 0.75) {
-        dominantDir = topDir;
+      if (topOrigin && topCount / segments.length >= 0.75) {
+        dominantOrigin = topOrigin;
       }
     }
 
@@ -103,7 +101,7 @@
       segments,
       totalDuration,
       hasEncryptedMain: totalDuration > 0 && encryptedDuration >= totalDuration * 0.5,
-      dominantDir,
+      dominantOrigin,
     };
   }
 
@@ -132,7 +130,7 @@
     let segCount = 0;
     let blockDuration = 0;
     let pendingDur = 0;
-    let allForeignDir = true;
+    let allForeignOrigin = true;
     let allExplicitAdToken = true;
 
     for (let i = startIdx + 1; i < endIdx; i++) {
@@ -152,8 +150,8 @@
 
       if (KK_AD_URI_RE.test(trimmed)) hasKkAdUri = true;
       if (!EXPLICIT_AD_TOKEN_RE.test(trimmed)) allExplicitAdToken = false;
-      if (!meta.dominantDir || getDirPrefix(trimmed, playlistUrl) === meta.dominantDir) {
-        allForeignDir = false;
+      if (!meta.dominantOrigin || getSegmentOrigin(trimmed, playlistUrl) === meta.dominantOrigin) {
+        allForeignOrigin = false;
       }
     }
 
@@ -168,7 +166,7 @@
 
     if (passesDurationBounds) {
       if (
-        (meta.dominantDir && allForeignDir) ||
+        (meta.dominantOrigin && allForeignOrigin) ||
         (meta.hasEncryptedMain && hasMethodNoneTag) ||
         allExplicitAdToken
       ) {

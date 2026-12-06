@@ -12,24 +12,21 @@ const EXTINF_RE = /^#EXTINF:([0-9]+(?:\.[0-9]+)?)/i;
 const KK_AD_URI_RE = /(?:^|https?:\/\/[^/]+)\/v\d+\//i;
 const EXPLICIT_AD_TOKEN_RE = /\/(?:adjump|ad_ts|ads_hls|qc_hls|preroll|midroll)\//i;
 
-function getDirPrefix(uri, playlistUrl = "") {
+function getSegmentOrigin(uri, playlistUrl = "") {
   const trimmed = uri.trim();
   if (!trimmed) return "";
 
   try {
     if (playlistUrl && /^https?:\/\//i.test(playlistUrl)) {
-      const resolved = new URL(trimmed, playlistUrl);
-      const pathname = resolved.pathname;
-      const slashIdx = pathname.lastIndexOf("/");
-      return resolved.origin + (slashIdx >= 0 ? pathname.slice(0, slashIdx + 1) : "/");
+      return new URL(trimmed, playlistUrl).origin;
+    }
+    if (/^https?:\/\//i.test(trimmed)) {
+      return new URL(trimmed).origin;
     }
   } catch {
-    // Fall back to string path normalization below
+    // Fall back to empty origin for relative URIs without playlistUrl
   }
-
-  const noQuery = trimmed.split("?")[0].split("#")[0];
-  const slashIdx = noQuery.lastIndexOf("/");
-  return slashIdx >= 0 ? noQuery.slice(0, slashIdx + 1) : "./";
+  return "";
 }
 
 function isSegmentUriLine(line) {
@@ -43,7 +40,7 @@ function parseSegments(lines, playlistUrl) {
   let pendingDuration = 0;
   let totalDuration = 0;
   let encryptedDuration = 0;
-  const dirCounts = new Map();
+  const originCounts = new Map();
 
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i].trim();
@@ -63,34 +60,36 @@ function parseSegments(lines, playlistUrl) {
 
     const dur = pendingDuration;
     pendingDuration = 0;
-    const dir = getDirPrefix(trimmed, playlistUrl);
+    const segOrigin = getSegmentOrigin(trimmed, playlistUrl);
     segments.push({
       lineIndex: i,
       uri: trimmed,
       duration: dur,
       keyMethod: currentKeyMethod,
-      dir,
+      origin: segOrigin,
     });
 
     totalDuration += dur;
     if (currentKeyMethod !== "NONE") {
       encryptedDuration += dur;
     }
-    dirCounts.set(dir, (dirCounts.get(dir) || 0) + 1);
+    if (segOrigin) {
+      originCounts.set(segOrigin, (originCounts.get(segOrigin) || 0) + 1);
+    }
   }
 
-  let dominantDir = null;
+  let dominantOrigin = null;
   if (segments.length >= 20) {
-    let topDir = null;
+    let topOrigin = null;
     let topCount = 0;
-    for (const [dir, count] of dirCounts.entries()) {
+    for (const [orig, count] of originCounts.entries()) {
       if (count > topCount) {
-        topDir = dir;
+        topOrigin = orig;
         topCount = count;
       }
     }
-    if (topDir && topCount / segments.length >= 0.75) {
-      dominantDir = topDir;
+    if (topOrigin && topCount / segments.length >= 0.75) {
+      dominantOrigin = topOrigin;
     }
   }
 
@@ -98,7 +97,7 @@ function parseSegments(lines, playlistUrl) {
     segments,
     totalDuration,
     hasEncryptedMain: totalDuration > 0 && encryptedDuration >= totalDuration * 0.5,
-    dominantDir,
+    dominantOrigin,
   };
 }
 
@@ -131,7 +130,7 @@ function shouldStripBlock(lines, startIdx, endIdx, meta, playlistUrl) {
   let segCount = 0;
   let blockDuration = 0;
   let pendingDur = 0;
-  let allForeignDir = true;
+  let allForeignOrigin = true;
   let allExplicitAdToken = true;
 
   for (let i = startIdx + 1; i < endIdx; i++) {
@@ -159,8 +158,8 @@ function shouldStripBlock(lines, startIdx, endIdx, meta, playlistUrl) {
     if (!EXPLICIT_AD_TOKEN_RE.test(trimmed)) {
       allExplicitAdToken = false;
     }
-    if (!meta.dominantDir || getDirPrefix(trimmed, playlistUrl) === meta.dominantDir) {
-      allForeignDir = false;
+    if (!meta.dominantOrigin || getSegmentOrigin(trimmed, playlistUrl) === meta.dominantOrigin) {
+      allForeignOrigin = false;
     }
   }
 
@@ -181,11 +180,11 @@ function shouldStripBlock(lines, startIdx, endIdx, meta, playlistUrl) {
     blockDuration < meta.totalDuration * 0.2;
 
   if (passesDurationBounds) {
-    const isForeignPool = Boolean(meta.dominantDir) && allForeignDir;
+    const isForeignOrigin = Boolean(meta.dominantOrigin) && allForeignOrigin;
     const isUnencryptedInEncrypted = meta.hasEncryptedMain && hasMethodNoneTag;
     const isExplicitAdPath = allExplicitAdToken;
 
-    if (isForeignPool || isUnencryptedInEncrypted || isExplicitAdPath) {
+    if (isForeignOrigin || isUnencryptedInEncrypted || isExplicitAdPath) {
       return { match: true, duration: blockDuration };
     }
   }

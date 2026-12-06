@@ -33,9 +33,15 @@ const els = {
   statTvc: document.getElementById("stat-tvc"),
   statTabCount: document.getElementById("stat-tab-count"),
   statOther: document.getElementById("stat-other"),
+  currentVersion: document.getElementById("current-version"),
+  btnCheckUpdate: document.getElementById("btn-check-update"),
+  updateResult: document.getElementById("update-result"),
+  updateStatus: document.getElementById("update-status"),
+  btnDownloadUpdate: document.getElementById("btn-download-update"),
 };
 
 let currentTabInfo = null;
+let latestUpdateUrl = "";
 
 function clampSkipSeconds(value, fallback = 90) {
   const num = Math.round(Number(value));
@@ -280,6 +286,41 @@ function attachListeners() {
     }
   });
 
+  els.btnCheckUpdate.addEventListener("click", async () => {
+    els.btnCheckUpdate.disabled = true;
+    els.btnCheckUpdate.textContent = "Đang kiểm tra...";
+    els.updateResult.hidden = false;
+    els.btnDownloadUpdate.hidden = true;
+    els.updateStatus.dataset.hasUpdate = "false";
+    els.updateStatus.textContent = "Đang kiểm tra phiên bản trên GitHub...";
+
+    try {
+      const res = await chrome.runtime.sendMessage({ type: "CHECK_UPDATE" });
+      if (!res?.ok) {
+        els.updateStatus.textContent = `Không thể kiểm tra cập nhật (${res?.error || "lỗi mạng"}).`;
+        return;
+      }
+      if (res.hasUpdate) {
+        latestUpdateUrl = res.downloadUrl || res.releaseUrl;
+        els.updateStatus.dataset.hasUpdate = "true";
+        els.updateStatus.textContent = `Có bản mới v${res.latestVersion} (hiện tại v${res.currentVersion}). Tải về, giải nén đè thư mục cũ rồi bấm Reload (↻).`;
+        els.btnDownloadUpdate.textContent = `Tải bản v${res.latestVersion} (.zip)`;
+        els.btnDownloadUpdate.hidden = false;
+      } else {
+        els.updateStatus.textContent = `Bạn đang dùng bản mới nhất (v${res.currentVersion}).`;
+      }
+    } finally {
+      els.btnCheckUpdate.disabled = false;
+      els.btnCheckUpdate.textContent = "Kiểm tra cập nhật";
+    }
+  });
+
+  els.btnDownloadUpdate.addEventListener("click", async () => {
+    if (!latestUpdateUrl) return;
+    await chrome.tabs.create({ url: latestUpdateUrl });
+    window.close();
+  });
+
   chrome.storage.onChanged.addListener(async (changes, areaName) => {
     if (areaName !== "local") return;
     if (changes.stats || changes.settings || changes.activeDomains || changes.primaryDomain) {
@@ -292,6 +333,10 @@ function attachListeners() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  const version = chrome.runtime.getManifest()?.version;
+  if (version && els.currentVersion) {
+    els.currentVersion.textContent = `v${version}`;
+  }
   attachListeners();
   await loadInitialState();
 });

@@ -1,5 +1,7 @@
 const STATIC_DOMAINS = ["chophim.fit", "chophim.app", "chophim.fun"];
 const SHORTLINK_URL = "https://u.gy/chophim";
+const GITHUB_LATEST_RELEASE_API =
+  "https://api.github.com/repos/Vudinhphuc26/chophim-adblock/releases/latest";
 const SYNC_ALARM_NAME = "sync-chophim-domain";
 const DYNAMIC_RULE_IDS = Array.from({ length: 20 }, (_, i) => i + 1);
 const DYNAMIC_SCRIPT_IDS = ["cpab-bridge-dyn", "cpab-main-dyn"];
@@ -336,6 +338,63 @@ async function ensureAlarm() {
   }
 }
 
+function compareSemver(a, b) {
+  const pa = String(a || "")
+    .replace(/^v/i, "")
+    .split(".")
+    .map((n) => Number.parseInt(n, 10) || 0);
+  const pb = String(b || "")
+    .replace(/^v/i, "")
+    .split(".")
+    .map((n) => Number.parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
+  }
+  return 0;
+}
+
+async function checkLatestRelease() {
+  const currentVersion = chrome.runtime.getManifest().version;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(GITHUB_LATEST_RELEASE_API, {
+      headers: { Accept: "application/vnd.github+json" },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return { ok: false, currentVersion, error: `HTTP ${res.status}` };
+    }
+    const data = await res.json();
+    const latestVersion = String(data?.tag_name || "").replace(/^v/i, "").trim();
+    if (!latestVersion) {
+      return { ok: false, currentVersion, error: "Không đọc được phiên bản mới." };
+    }
+    const zipAsset = Array.isArray(data.assets)
+      ? data.assets.find((a) => String(a?.name || "").endsWith(".zip"))
+      : null;
+    const releaseUrl = data.html_url || "https://github.com/Vudinhphuc26/chophim-adblock/releases";
+    const downloadUrl = zipAsset?.browser_download_url || releaseUrl;
+    return {
+      ok: true,
+      currentVersion,
+      latestVersion,
+      hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+      releaseUrl,
+      downloadUrl,
+    };
+  } catch (err) {
+    return { ok: false, currentVersion, error: err?.message || "Lỗi kết nối GitHub." };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // --- Top-level synchronous listener registrations ---
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -507,6 +566,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const { tabCounts = {} } = await chrome.storage.session.get("tabCounts");
         const count = tabCounts[String(message.tabId)] || 0;
         sendResponse({ ok: true, count });
+        return;
+      }
+
+      if (message?.type === "CHECK_UPDATE") {
+        const result = await checkLatestRelease();
+        sendResponse(result);
         return;
       }
 

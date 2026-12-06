@@ -23,7 +23,7 @@ Tiện ích mở rộng chặn toàn bộ quảng cáo trên **Chợ Phim** (`ch
 ## Cách cài đặt trên Chrome / Edge / Brave / Cốc Cốc
 
 ### Cách 1: Tải bản Release `.zip` (Khuyên dùng)
-1. Tải tệp `chophim-adblock-v1.1.1.zip` tại mục **Releases** của repository này và giải nén ra một thư mục.
+1. Tải tệp `chophim-adblock-v1.1.2.zip` tại mục **Releases** của repository này và giải nén ra một thư mục.
 2. Mở trình duyệt và truy cập `chrome://extensions` (hoặc `edge://extensions`).
 3. Bật công tắc **Developer mode (Chế độ dành cho nhà phát triển)** ở góc trên bên phải.
 4. Nhấn **Load unpacked (Tải tiện ích đã giải nén)** và chọn thư mục vừa giải nén (thư mục chứa `manifest.json`).
